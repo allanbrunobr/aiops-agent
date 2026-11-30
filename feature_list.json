@@ -2,15 +2,16 @@
   {
     "number": 1,
     "category": "functional",
-    "title": "DOC: README reflete features FB1/ST1/EG1/AL1 + AWAITING_APPROVAL",
-    "description": "documentation-only; spec .long-run/doc-task.txt; não tocar código/testes",
+    "title": "CI: deixar badge verde (ruff format + test pós-B5 + clippy)",
+    "description": "spec docs/ci-fix-agent-prompt.md; FMT+TEST+CLIPPY; zero mudança funcional",
     "dependencies": "none",
     "steps": [
-      "Ler README+docs features",
-      "Adicionar seções FB1/ST1/EG1/AL1/AWAITING_APPROVAL honestas",
-      "unit 2206+snapshot 17+ruff verdes; grep features>0",
-      "commit docs; passes=true"
+      "ruff format . + remover PROBE_MARKER; ruff format --check 0",
+      "test_scenario_agnostic aceita AWAITING_APPROVAL (success==RESOLVED) sem enfraquecer",
+      "rust clippy cur_depth/current_depth loop counters; cargo clippy -D warnings limpo",
+      "gates CI: format+check+unit2206+integration/snapshot+mypy total+clippy+cargo test 56",
+      "commit fix(ci); passes=true"
     ],
-    "passes": true
+    "passes": false
   }
 ]

@@ -1,0 +1,16 @@
+[
+  {
+    "number": 1,
+    "category": "functional",
+    "title": "DOC: README reflete features FB1/ST1/EG1/AL1 + AWAITING_APPROVAL",
+    "description": "documentation-only; spec .long-run/doc-task.txt; não tocar código/testes",
+    "dependencies": "none",
+    "steps": [
+      "Ler README+docs features",
+      "Adicionar seções FB1/ST1/EG1/AL1/AWAITING_APPROVAL honestas",
+      "unit 2206+snapshot 17+ruff verdes; grep features>0",
+      "commit docs; passes=true"
+    ],
+    "passes": true
+  }
+]
