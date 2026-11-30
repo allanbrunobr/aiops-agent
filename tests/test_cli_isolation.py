@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import secrets
+from typing import Any, cast
 
 import pytest
 
@@ -32,7 +33,7 @@ def test_isolated_cli_clears_credential_variables(monkeypatch, tmp_path):
     # Usa a fixture como gerador para inspecionar o ambiente dentro e depois.
     from tests.conftest import isolated_cli as fixture
 
-    gen = fixture.__wrapped__(monkeypatch, tmp_path)
+    gen = cast(Any, fixture).__wrapped__(monkeypatch, tmp_path)
     next(gen)
     assert "ANTHROPIC_API_KEY" not in os.environ
     assert "SLACK_BOT_TOKEN" not in os.environ

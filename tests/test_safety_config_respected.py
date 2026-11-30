@@ -13,12 +13,14 @@ from argparse import Namespace
 
 import pytest
 
-from config.loader import AppConfig
+from config.loader import AppConfig, SafetyConfig
 
 
 def _cfg(require: bool, limit: int) -> AppConfig:
     return AppConfig(
-        safety={"require_human_approval": require, "blast_radius_limit": limit}
+        safety=SafetyConfig.model_validate(
+            {"require_human_approval": require, "blast_radius_limit": limit}
+        )
     )
 
 

@@ -7,6 +7,8 @@ e autenticação de clientes.
 
 from __future__ import annotations
 
+from typing import Any, cast
+
 import pytest
 
 
@@ -104,7 +106,7 @@ class TestCallToolRateLimit:
         token = _current_client_id.set("test-client")
         try:
             # Acessa handler de call_tool
-            server.request_handlers.get("tools/call")
+            cast(dict[Any, Any], server.request_handlers).get("tools/call")
             # Não temos acesso direto ao handler para chamar, mas verificamos que
             # o servidor foi criado com rate limiter injetado
             assert server is not None

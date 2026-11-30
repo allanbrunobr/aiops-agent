@@ -288,7 +288,7 @@ def run_benchmark(log_count: int, save_logs: bool = False) -> dict:
         print(f"         Saved to {log_file} ({file_size_mb:.1f} MB)")
 
     # Count by level
-    level_counts = {}
+    level_counts: dict[str, int] = {}
     for log in logs:
         level_counts[log.level] = level_counts.get(log.level, 0) + 1
     print(f"         Distribution: {dict(sorted(level_counts.items()))}")

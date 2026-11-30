@@ -22,6 +22,7 @@ import json
 import os
 import sys
 from dataclasses import dataclass
+from typing import Any, cast
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -628,7 +629,9 @@ class TestCacheMappingRoundTrip:
         faiss_mock.read_index.return_value = fake_index
 
         indexer_a = ObservabilityIndexer()
-        indexer_a._load_model = lambda: setattr(indexer_a, "model", fake_model)
+        cast(Any, indexer_a)._load_model = lambda: setattr(
+            indexer_a, "model", fake_model
+        )
         indexer_a.build_index([], metrics, [])
         assert indexer_a._faiss_to_chunks == [[0, 1], [2]]
 

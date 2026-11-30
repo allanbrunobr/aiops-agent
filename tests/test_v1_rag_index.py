@@ -10,6 +10,7 @@ from __future__ import annotations
 import dataclasses
 import sys
 from datetime import datetime, timezone
+from typing import Any, cast
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -78,7 +79,7 @@ def test_v1_builds_rag_index_from_current_report():
         fake_model.encode.side_effect = lambda texts, **kw: np.ones(
             (len(texts), 4), dtype=np.float32
         )
-        indexer._load_model = lambda: setattr(indexer, "model", fake_model)
+        cast(Any, indexer)._load_model = lambda: setattr(indexer, "model", fake_model)
 
         config = AppConfig()
         state = _make_state(create_incident(), retriever)

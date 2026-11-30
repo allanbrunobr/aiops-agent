@@ -20,7 +20,7 @@ def _logs(total: int, errors: int):
     from data.models import LogEntry
 
     t0 = dt.datetime(2026, 1, 1, 12, 0, 0)
-    out = []
+    out: list[LogEntry] = []
     for i in range(total):
         if (
             i % (total // errors) == 0

@@ -19,16 +19,21 @@ from pydantic import ValidationError
 class TestConfigValidation:
     @pytest.mark.parametrize("value", ["oauth2.1", "OAUTH21", "", "anonymous"])
     def test_unknown_auth_method_is_rejected_at_load(self, value):
-        from config.loader import AppConfig
+        from config.loader import AppConfig, McpConfig
 
         with pytest.raises(ValidationError):
-            AppConfig(mcp={"auth_method": value})
+            AppConfig(mcp=McpConfig.model_validate({"auth_method": value}))
 
     @pytest.mark.parametrize("value", ["header", "oauth21", "federated", "none"])
     def test_known_auth_methods_are_accepted(self, value):
-        from config.loader import AppConfig
+        from config.loader import AppConfig, McpConfig
 
-        assert AppConfig(mcp={"auth_method": value}).mcp.auth_method == value
+        assert (
+            AppConfig(
+                mcp=McpConfig.model_validate({"auth_method": value})
+            ).mcp.auth_method
+            == value
+        )
 
 
 class _PassedAuth(Exception):

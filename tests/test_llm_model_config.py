@@ -139,6 +139,7 @@ class TestPostmortemModelMetadata:
 
         path, _ = step_postmortem(result, incident, output_dir=str(tmp_path))
 
+        assert path is not None
         content = path.read_text()
         assert "claude-haiku-4-20250514" in content
         assert "LLM Model" in content
@@ -188,6 +189,7 @@ class TestPostmortemModelMetadata:
 
         path, _ = step_postmortem(result, incident, output_dir=str(tmp_path))
 
+        assert path is not None
         content = path.read_text()
         assert "heuristic" in content
         assert "LLM Model" in content

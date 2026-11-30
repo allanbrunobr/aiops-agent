@@ -52,7 +52,7 @@ def test_percentile_median():
 
 def test_percentile_p95_simple():
     """p95 de 100 valores uniformes deve ser próximo ao máximo."""
-    values = list(range(1, 101))
+    values = [float(v) for v in range(1, 101)]
     p95 = _percentile(values, 95)
     assert p95 >= 95.0
 

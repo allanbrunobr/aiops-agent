@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
+from typing import cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -157,6 +158,7 @@ def test_engine_aborts_through_real_diagnoser_node(tmp_path, monkeypatch):
     from blueprint.adapters import pipeline_nodes
     from blueprint.engine import BlueprintEngine, LLMCallLimitExceeded
     from blueprint.nodes import BlueprintNode, NodeType, OnFailure, PipelineDefinition
+    from domain.alert import NormalizedAlert
     from domain.incident_state import IncidentState
 
     cfg = AppConfig(blueprint=BlueprintConfig(max_llm_calls=1))
@@ -182,7 +184,7 @@ def test_engine_aborts_through_real_diagnoser_node(tmp_path, monkeypatch):
     state = IncidentState(
         incident_id="inc-1",
         correlation_id="inc-1",
-        alert=None,
+        alert=cast("NormalizedAlert", None),
         received_at=now,
         started_at=now,
         no_llm=False,

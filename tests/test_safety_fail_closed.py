@@ -8,6 +8,7 @@ Antes do fix:
 
 from __future__ import annotations
 
+from typing import cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -36,7 +37,7 @@ def test_sanitizer_exception_blocks():
 
     assert result.approved is False
     assert "sanitizer" in result.blocked_by
-    assert result.layer_details["sanitizer"]["passed"] is False
+    assert cast(dict[str, object], result.layer_details["sanitizer"])["passed"] is False
 
 
 @pytest.mark.unit
@@ -51,7 +52,7 @@ def test_tnr_exception_blocks():
 
     assert result.approved is False
     assert "tnr" in result.blocked_by
-    assert result.layer_details["tnr"]["passed"] is False
+    assert cast(dict[str, object], result.layer_details["tnr"])["passed"] is False
 
 
 @pytest.mark.unit

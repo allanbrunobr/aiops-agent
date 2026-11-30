@@ -127,6 +127,7 @@ class TestPipelineResultSnapshots:
             )
 
         # Lê o postmortem gerado e limpa o arquivo temporário
+        assert postmortem_path is not None
         postmortem_text = postmortem_path.read_text(encoding="utf-8")
         postmortem_path.unlink(missing_ok=True)
 

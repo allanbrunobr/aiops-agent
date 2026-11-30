@@ -126,7 +126,7 @@ class RichConsoleReporter:
         self._console.print(f"  Post-health: {p.get('post_snapshot')}", style="dim")
         # not_verified não é falha: sem medição pós-ação (amarelo, não vermelho).
         result_style = {"success": "green", "not_verified": "yellow"}.get(
-            p.get("result"), "red"
+            p.get("result", ""), "red"
         )
         self._console.print(
             f"  Result: [{result_style}]{p.get('message', '')}[/{result_style}]"

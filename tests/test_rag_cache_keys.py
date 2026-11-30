@@ -8,6 +8,7 @@ cresciam sem limite durante a vida do processo. (O cache em DISCO já validava
 
 from __future__ import annotations
 
+from typing import Any, cast
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -78,7 +79,7 @@ def test_embedding_cache_is_keyed_by_model_name():
             ix = ObservabilityIndexer(model_name=name)
             ix.model = MagicMock()
             ix.model.encode.side_effect = encode
-            ix._load_model = lambda: None
+            cast(Any, ix)._load_model = lambda: None
             ix.build_index([tpl], [], [])
 
         models = {k[0] for k in idx._embedding_cache}
@@ -107,7 +108,7 @@ def test_embedding_cache_is_bounded(monkeypatch):
         ix.model.encode.side_effect = lambda texts, **kw: np.ones(
             (len(texts), 4), dtype=np.float32
         )
-        ix._load_model = lambda: None
+        cast(Any, ix)._load_model = lambda: None
         ix.build_index(tpls, [], [])
         # o lote inteiro (5) foi indexado; o cache ficou no teto (2) após a evicção
         assert ix.index is not None

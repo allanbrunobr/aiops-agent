@@ -68,7 +68,9 @@ def test_drop_invalid_metric_points_counts_and_filters() -> None:
     assert drop_invalid_metric_points(inc) == 0
 
 
-def _src(raw_metrics: list[dict]) -> tuple[MagicMock, MagicMock, MagicMock]:
+def _src(
+    raw_metrics: list[dict[str, object]],
+) -> tuple[MagicMock, MagicMock, MagicMock]:
     logs, metrics, traces = MagicMock(), MagicMock(), MagicMock()
     logs.search.return_value = []
     traces.find_traces.return_value = []
@@ -78,7 +80,7 @@ def _src(raw_metrics: list[dict]) -> tuple[MagicMock, MagicMock, MagicMock]:
 
 def test_databricks_ingestion_drops_malformed_raw_payloads() -> None:
     ts = T0.isoformat()
-    raw = [
+    raw: list[dict[str, object]] = [
         {"timestamp": ts, "service": "a", "metric": "cpu", "value": 1.5},
         {"timestamp": ts, "service": "a", "metric": "cpu", "value": float("nan")},
         {"timestamp": ts, "service": "a", "metric": "cpu", "value": float("inf")},

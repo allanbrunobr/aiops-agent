@@ -8,6 +8,7 @@ Agora ``run(report, retriever, detection=...)`` reutiliza o resultado;
 
 from __future__ import annotations
 
+from typing import Any, cast
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -53,5 +54,6 @@ def test_heuristic_diagnosis_is_public_and_alias_kept():
     agent = DiagnosisAgent(max_iterations=1)
     assert callable(agent.heuristic_diagnosis)
     # alias legado continua existindo para testes antigos
-    assert agent._heuristic_diagnosis.__func__ is not agent.heuristic_diagnosis.__func__
-    assert "heuristic_diagnosis" in agent._heuristic_diagnosis.__doc__
+    legacy = cast(Any, agent._heuristic_diagnosis)
+    assert legacy.__func__ is not cast(Any, agent.heuristic_diagnosis).__func__
+    assert "heuristic_diagnosis" in legacy.__doc__

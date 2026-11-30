@@ -8,6 +8,7 @@ da CLI — medido rodando main.py com a wheel antiga no PYTHONPATH.
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 
@@ -18,7 +19,7 @@ def _fn(signature):
     def f(*args):
         return []
 
-    f.__text_signature__ = signature
+    cast(Any, f).__text_signature__ = signature
     return f
 
 

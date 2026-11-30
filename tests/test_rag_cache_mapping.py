@@ -15,12 +15,13 @@ from __future__ import annotations
 import hashlib
 import sys
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import patch
 
 import numpy as np
 import pytest
 
-from rag.indexer import ObservabilityIndexer
+from rag.indexer import ObservabilityIndexer, SentenceEncoder
 from rag.retriever import ObservabilityRetriever
 
 
@@ -120,7 +121,7 @@ def _data():
 
 def _indexer() -> ObservabilityIndexer:
     idx = ObservabilityIndexer()
-    idx.model = _HashModel()
+    idx.model = cast(SentenceEncoder, _HashModel())
     return idx
 
 

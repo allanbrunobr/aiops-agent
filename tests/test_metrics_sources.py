@@ -8,6 +8,7 @@ import threading
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from typing import Any, cast
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -29,11 +30,11 @@ class _Handler(BaseHTTPRequestHandler):
     """Servidor mock: roteia por self.server.script (lista de respostas)."""
 
     def do_GET(self) -> None:  # noqa: N802
-        srv = self.server
+        srv = cast(Any, self.server)
         srv.requests.append(
             (urlparse(self.path).path, parse_qs(urlparse(self.path).query))
-        )  # type: ignore[attr-defined]
-        script = srv.script  # type: ignore[attr-defined]
+        )
+        script = srv.script
         step = script.pop(0) if len(script) > 1 else script[0]
         status, body, delay = step
         if delay:

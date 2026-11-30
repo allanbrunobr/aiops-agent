@@ -193,7 +193,7 @@ def run_backtest(seeds: int = DEFAULT_SEEDS, base_seed: int = 42) -> dict:
         if r["kind"] == "hpa_scenario" and r["lead_time_min"] is not None
     ]
     leads = [r["lead_time_min"] for r in pos if r["lead_time_min"] is not None]
-    per_kind = {
+    per_kind: dict[str, dict[str, float]] = {
         k: {
             "series": sum(1 for r in rows if r["kind"] == k),
             "detected": sum(

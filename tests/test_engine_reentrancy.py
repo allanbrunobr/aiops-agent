@@ -9,12 +9,14 @@ from __future__ import annotations
 
 import threading
 from datetime import datetime, timezone
+from typing import cast
 
 import pytest
 
 from blueprint.engine import BlueprintEngine
 from blueprint.nodes import BlueprintNode, NodeType, OnFailure, PipelineDefinition
 from config.loader import AppConfig
+from domain.alert import NormalizedAlert
 from domain.incident_state import IncidentState
 
 
@@ -23,7 +25,7 @@ def _state(iid: str) -> IncidentState:
     return IncidentState(
         incident_id=iid,
         correlation_id=iid,
-        alert=None,
+        alert=cast("NormalizedAlert", None),
         received_at=now,
         started_at=now,
         no_llm=True,

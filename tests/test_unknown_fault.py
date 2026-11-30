@@ -415,6 +415,7 @@ class TestUnknownFaultPipelineSnapshots:
                 unknown_fault_incident,
             )
 
+        assert postmortem_path is not None
         postmortem_text = postmortem_path.read_text(encoding="utf-8")
         postmortem_path.unlink(missing_ok=True)
 

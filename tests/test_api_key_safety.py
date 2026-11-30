@@ -161,6 +161,7 @@ class TestPostmortemNoApiKeys:
                 pipeline_result, simulated_incident, output_dir=str(tmp_path)
             )
 
+        assert path is not None
         text = path.read_text(encoding="utf-8")
         path.unlink(missing_ok=True)
 

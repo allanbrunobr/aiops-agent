@@ -22,7 +22,7 @@ class _FakeOAuth:
         {"id": "client-a", "scopes": ["aiops:search"], "secret": "s3cret-a"},
         {"id": "client-nosecret", "scopes": ["aiops:search"], "secret": ""},
     ]
-    trusted_issuers = []
+    trusted_issuers: list[object] = []
 
 
 class _FakeConfig:

@@ -19,6 +19,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any, cast
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -81,7 +82,9 @@ def test_llm_timeout_falls_back_to_heuristic_plan(
     from anthropic import APITimeoutError
 
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test-not-real")
-    timeout = APITimeoutError(request=httpx.Request("POST", "https://x.invalid"))
+    timeout = APITimeoutError(
+        request=cast(Any, httpx.Request("POST", "https://x.invalid"))
+    )
     fake = _failing_anthropic(timeout)
 
     with patch("adapters.llm.anthropic_client.Anthropic", fake):

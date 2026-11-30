@@ -83,40 +83,44 @@ class TestConfigAndApp:
         )
 
     def test_create_app_uses_hashes_from_file(self, tmp_path):
-        from config.loader import AppConfig
+        from config.loader import AppConfig, McpConfig
         from interfaces.http.app import create_app
 
         path = _write(tmp_path, {"sre-orchestrator": CLIENT_HASH})
         config = AppConfig(
-            mcp={
-                "enabled": False,
-                "oauth": {
-                    "jwt_secret": HMAC_KEY,
-                    "client_secrets_file": str(path),
-                    "allowed_clients": [
-                        {"id": "sre-orchestrator", "scopes": ["aiops:search"]}
-                    ],
-                },
-            }
+            mcp=McpConfig.model_validate(
+                {
+                    "enabled": False,
+                    "oauth": {
+                        "jwt_secret": HMAC_KEY,
+                        "client_secrets_file": str(path),
+                        "allowed_clients": [
+                            {"id": "sre-orchestrator", "scopes": ["aiops:search"]}
+                        ],
+                    },
+                }
+            )
         )
         with TestClient(create_app(config=config)) as client:
             assert self._register(client, CLIENT_SECRET).status_code == 200
             assert self._register(client, secrets.token_urlsafe(32)).status_code == 401
 
     def test_create_app_without_file_issues_nothing(self):
-        from config.loader import AppConfig
+        from config.loader import AppConfig, McpConfig
         from interfaces.http.app import create_app
 
         config = AppConfig(
-            mcp={
-                "enabled": False,
-                "oauth": {
-                    "jwt_secret": HMAC_KEY,
-                    "allowed_clients": [
-                        {"id": "sre-orchestrator", "scopes": ["aiops:search"]}
-                    ],
-                },
-            }
+            mcp=McpConfig.model_validate(
+                {
+                    "enabled": False,
+                    "oauth": {
+                        "jwt_secret": HMAC_KEY,
+                        "allowed_clients": [
+                            {"id": "sre-orchestrator", "scopes": ["aiops:search"]}
+                        ],
+                    },
+                }
+            )
         )
         with TestClient(create_app(config=config)) as client:
             assert self._register(client, CLIENT_SECRET).status_code == 401

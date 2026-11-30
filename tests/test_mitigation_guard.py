@@ -154,5 +154,6 @@ class TestBlueprintFallbackSurvivesMitigatorFailure:
         ):
             final = build_engine(AppConfig()).run(build_pipeline(AppConfig()), state)
 
+        assert final.proposed_action is not None
         assert final.proposed_action["command"] == ""
         assert final.safety_verdict == "NEEDS_REVIEW"

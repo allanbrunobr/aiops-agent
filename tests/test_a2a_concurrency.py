@@ -11,8 +11,10 @@ import asyncio
 import time
 from datetime import datetime, timezone
 from types import SimpleNamespace
+from typing import cast
 
 import pytest
+from starlette.requests import Request
 
 from config.loader import AppConfig
 from domain.alert import NormalizedAlert
@@ -76,7 +78,7 @@ async def test_a2a_diagnose_does_not_block_event_loop():
     artifacts = await a2a._handle_diagnose(
         "task-f32",
         {"source": "a2a", "severity": "error", "title": "T", "description": "D"},
-        request,
+        cast("Request", request),
     )
     await tick_task
 

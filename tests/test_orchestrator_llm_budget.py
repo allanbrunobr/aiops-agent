@@ -14,7 +14,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from agents.orchestrator import AgentOrchestrator
-from config.loader import AppConfig
+from config.loader import AppConfig, BlueprintConfig
 
 STEPS = [
     {"step_id": i, "goal": "g", "tool": "query_metrics", "tool_args": {}}
@@ -69,7 +69,9 @@ def _run(orch: AgentOrchestrator):
 
 
 def _config(max_calls: int) -> AppConfig:
-    return AppConfig(blueprint={"max_llm_calls": max_calls})
+    return AppConfig(
+        blueprint=BlueprintConfig.model_validate({"max_llm_calls": max_calls})
+    )
 
 
 @pytest.mark.unit

@@ -9,6 +9,7 @@ usa e o engine propaga a exceção (não a transforma em fallback).
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from typing import cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -18,6 +19,7 @@ from app.builders import build_agent_orchestrator
 from blueprint.engine import BlueprintEngine, LLMCallLimitExceeded, PipelineAborted
 from blueprint.nodes import BlueprintNode, NodeType, OnFailure, PipelineDefinition
 from config.loader import AppConfig, BlueprintConfig
+from domain.alert import NormalizedAlert
 from domain.incident_state import IncidentState
 
 
@@ -93,7 +95,7 @@ def _state() -> IncidentState:
     return IncidentState(
         incident_id="inc-1",
         correlation_id="inc-1",
-        alert=None,
+        alert=cast("NormalizedAlert", None),
         received_at=now,
         started_at=now,
         no_llm=False,

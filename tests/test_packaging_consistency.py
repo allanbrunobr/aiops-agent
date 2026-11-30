@@ -23,7 +23,9 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def _norm(req: str) -> str:
-    name, rest = re.match(r"^\s*([A-Za-z0-9_.-]+(?:\[[^\]]+\])?)\s*(.*)$", req).groups()
+    m = re.match(r"^\s*([A-Za-z0-9_.-]+(?:\[[^\]]+\])?)\s*(.*)$", req)
+    assert m is not None
+    name, rest = m.groups()
     return name.lower().replace("_", "-") + rest.replace(" ", "")
 
 

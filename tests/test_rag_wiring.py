@@ -13,6 +13,7 @@ Antes:
 
 from __future__ import annotations
 
+from typing import cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -21,6 +22,7 @@ from pydantic import ValidationError
 from app.builders import build_rag, build_reranker
 from config.loader import AppConfig, RagConfig, load_config
 from rag.cot_retriever import CoTObservabilityRetriever
+from rag.indexer import ObservabilityIndexer
 from rag.reranker import DomainReranker
 from rag.retriever import ObservabilityRetriever
 from rag.retriever_history import ObservabilityRetrieverWithHistory
@@ -157,11 +159,13 @@ def test_cot_with_results_reranks_exactly_once_with_correct_signature():
 def test_history_retriever_accepts_reranker():
     rr = DomainReranker()
     r = ObservabilityRetrieverWithHistory(
-        _FakeIndexer(), db_path=":memory:", reranker=rr
+        cast(ObservabilityIndexer, _FakeIndexer()), db_path=":memory:", reranker=rr
     )
     assert r.reranker is rr
     # compat: sem reranker continua funcionando
     assert (
-        ObservabilityRetrieverWithHistory(_FakeIndexer(), db_path=":memory:").reranker
+        ObservabilityRetrieverWithHistory(
+            cast(ObservabilityIndexer, _FakeIndexer()), db_path=":memory:"
+        ).reranker
         is None
     )

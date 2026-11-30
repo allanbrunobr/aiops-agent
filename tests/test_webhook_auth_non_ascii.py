@@ -7,6 +7,8 @@ antes da autenticação, nas três fontes do webhook (analise-20261109, 4B).
 
 from __future__ import annotations
 
+from typing import cast
+
 import pytest
 
 from application.ports.credential_provider import CredentialProvider
@@ -53,10 +55,13 @@ def test_router_answers_401_for_non_ascii_bearer():
     resp = TestClient(_app()).post(
         "/webhook",
         content=b"{}",
-        headers={
-            "Alert-Source": "grafana",
-            "Content-Type": "application/json",
-            "Authorization": "Bearer té".encode("latin-1"),
-        },
+        headers=cast(
+            dict[str, str],
+            {
+                "Alert-Source": "grafana",
+                "Content-Type": "application/json",
+                "Authorization": "Bearer té".encode("latin-1"),
+            },
+        ),
     )
     assert resp.status_code == 401

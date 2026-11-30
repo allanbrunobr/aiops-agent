@@ -17,7 +17,7 @@ from argparse import Namespace
 
 import pytest
 
-from config.loader import AppConfig
+from config.loader import AppConfig, SafetyConfig
 
 # (descrição, command, risk_level) — nenhum é read-only. Strings apenas
 # alimentam o validador; nada é executado.
@@ -65,7 +65,9 @@ def _decide(command, risk, *, require: bool, diagnosis=None) -> dict:
     from blueprint.adapters.state_adapter import state_to_result
     from interfaces.cli.v1_runner import create_incident_state
 
-    cfg = AppConfig(safety={"require_human_approval": require})
+    cfg = AppConfig(
+        safety=SafetyConfig.model_validate({"require_human_approval": require})
+    )
     state = create_incident_state(
         Namespace(
             no_llm=True,

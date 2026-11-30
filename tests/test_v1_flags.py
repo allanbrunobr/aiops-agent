@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from argparse import Namespace
+from typing import cast
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -177,6 +178,7 @@ def test_rebuild_rag_with_no_rag_warns(tmp_path, capsys):
 def _rag_state(rebuild, cache_dir):
     from datetime import datetime, timezone
 
+    from domain.alert import NormalizedAlert
     from domain.incident_state import IncidentState
 
     now = datetime(2026, 1, 1, tzinfo=timezone.utc)
@@ -186,7 +188,7 @@ def _rag_state(rebuild, cache_dir):
     retriever.indexer = indexer
     state = IncidentState(
         incident_id="i",
-        alert=None,
+        alert=cast("NormalizedAlert", None),
         correlation_id="i",
         received_at=now,
         started_at=now,

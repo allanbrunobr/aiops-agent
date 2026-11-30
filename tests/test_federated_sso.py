@@ -151,7 +151,7 @@ class _MockMcpConfig:
     def __init__(self, trusted_issuers: list[TrustedIssuerConfig]) -> None:
         self.auth_method = "federated"
         self.oauth = _MockOAuthCfg(trusted_issuers)
-        self.enabled_tools = []
+        self.enabled_tools: list[str] = []
         self.rate_limits: dict = {}
 
 

@@ -48,27 +48,29 @@ class TestValidator:
 
 
 def _app(issuer: str, audience: str):
-    from config.loader import AppConfig
+    from config.loader import AppConfig, McpConfig
     from interfaces.http.app import create_app
 
     config = AppConfig(
-        mcp={
-            "enabled": False,
-            "oauth": {
-                "jwt_secret": KEY,
-                "issuer": issuer,
-                "audience": audience,
-                "allowed_clients": [
-                    {
-                        "id": "sre-orchestrator",
-                        "scopes": ["aiops:diagnose", "aiops:search"],
-                        "secret_sha256": hashlib.sha256(
-                            CLIENT_SECRET.encode()
-                        ).hexdigest(),
-                    }
-                ],
-            },
-        }
+        mcp=McpConfig.model_validate(
+            {
+                "enabled": False,
+                "oauth": {
+                    "jwt_secret": KEY,
+                    "issuer": issuer,
+                    "audience": audience,
+                    "allowed_clients": [
+                        {
+                            "id": "sre-orchestrator",
+                            "scopes": ["aiops:diagnose", "aiops:search"],
+                            "secret_sha256": hashlib.sha256(
+                                CLIENT_SECRET.encode()
+                            ).hexdigest(),
+                        }
+                    ],
+                },
+            }
+        )
     )
     return create_app(config=config)
 

@@ -141,10 +141,12 @@ class TestDiagnoseIncidentWithRealEngine:
 @pytest.mark.unit
 class TestCreateAppWiresTheEngineIntoMcp:
     def test_mount_sse_receives_engine_and_retriever(self):
-        from config.loader import AppConfig
+        from config.loader import AppConfig, McpConfig
         from interfaces.http.app import create_app
 
-        config = AppConfig(mcp={"enabled": True, "transport": "sse"})
+        config = AppConfig(
+            mcp=McpConfig.model_validate({"enabled": True, "transport": "sse"})
+        )
         with patch("interfaces.mcp.sse.mount_sse") as mount:
             app = create_app(config=config)
         kwargs = mount.call_args.kwargs

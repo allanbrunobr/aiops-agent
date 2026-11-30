@@ -7,6 +7,7 @@ divergentes (orchestrator detectava com defaults; CLI com config).
 
 from __future__ import annotations
 
+from typing import cast
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -90,6 +91,7 @@ def test_orchestrator_wires_memory_router_client(monkeypatch, tmp_path):
     assert orch.client._inner is client
     assert orch.memory_db is memory
     assert orch.model == "cfg-model"
+    assert orch.skill_router is not None
     assert orch.skill_router.db is memory
 
 
@@ -116,6 +118,7 @@ def test_v1_diagnoser_node_detects_with_config_and_reuses_detection(monkeypatch)
     from datetime import datetime, timezone
 
     from blueprint.adapters.pipeline_nodes import make_diagnoser_node
+    from domain.alert import NormalizedAlert
     from domain.incident_state import IncidentState
 
     cfg = _config(error_threshold=3)
@@ -129,7 +132,7 @@ def test_v1_diagnoser_node_detects_with_config_and_reuses_detection(monkeypatch)
     state = IncidentState(
         incident_id="inc-1",
         correlation_id="inc-1",
-        alert=None,
+        alert=cast("NormalizedAlert", None),
         received_at=now,
         started_at=now,
         no_llm=False,
