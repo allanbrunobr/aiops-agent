@@ -203,4 +203,3 @@ class TestAnthropicClientLimits:
         kwargs = sdk.call_args.kwargs
         assert isinstance(kwargs.get("timeout"), (int, float)) and kwargs["timeout"] > 0
         assert kwargs.get("max_retries") is not None
-# PROBE_MARKER_12345

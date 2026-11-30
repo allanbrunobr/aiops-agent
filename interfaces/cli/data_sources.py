@@ -133,9 +133,7 @@ def step_fetch_databricks_data(
     # --- Logs ---
     logs: list[LogEntry] = []
     try:
-        raw_logs = log_source.search(
-            query="*", service="", start=window_start, end=now
-        )
+        raw_logs = log_source.search(query="*", service="", start=window_start, end=now)
         for d in raw_logs:
             ts = datetime.fromisoformat(d["timestamp"]) if d.get("timestamp") else now
             logs.append(

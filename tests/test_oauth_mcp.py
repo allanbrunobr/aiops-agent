@@ -83,7 +83,10 @@ SECRET = "test-secret-aiops-32b-minimum-key!"
 class TestJWT:
     def test_issue_and_validate_roundtrip(self):
         token = issue_token(
-            "assistant-agent", ["aiops:diagnose", "aiops:search"], SECRET, audience="mcp"
+            "assistant-agent",
+            ["aiops:diagnose", "aiops:search"],
+            SECRET,
+            audience="mcp",
         )
         claims = validate_token(token, SECRET, audience="mcp")
         assert claims.sub == "assistant-agent"

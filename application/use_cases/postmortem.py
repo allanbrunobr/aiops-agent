@@ -98,9 +98,7 @@ def _no_incident(result: dict[str, Any]) -> bool:
     predicado: antes só o veredito sabia, e o resto tratava a janela saudável
     como incidente (pré-PR em 2b4f094).
     """
-    return (
-        result.get("stages", {}).get("detection") or {}
-    ).get("is_incident") is False
+    return (result.get("stages", {}).get("detection") or {}).get("is_incident") is False
 
 
 def _postmortem_verdict(result: dict[str, Any]) -> dict[str, Any]:
@@ -115,7 +113,8 @@ def _postmortem_verdict(result: dict[str, Any]) -> dict[str, Any]:
     decision = stages.get("safety_decision")
     validation = stages.get("safety_validation") or {}
     awaiting_human = bool(
-        decision.get("requires_human") if decision is not None
+        decision.get("requires_human")
+        if decision is not None
         else validation.get("requires_human")
     )
     proposed = bool((stages.get("mitigation") or {}).get("action"))
@@ -291,9 +290,7 @@ def render_postmortem_markdown(
     resolution = verdict["resolution"]
     is_incident = detection_stage.get("is_incident", True)
     root_cause = diagnosis.get("root_cause") or "Unable to determine root cause"
-    diagnosis_failed = any(
-        t.get("to") == "FAILED" for t in result.get("timeline", [])
-    )
+    diagnosis_failed = any(t.get("to") == "FAILED" for t in result.get("timeline", []))
 
     scenario_name = result.get("scenario_name", "payment-pool-exhaustion")
     llm_model = result.get("llm_model", "unknown")
@@ -344,7 +341,9 @@ def render_postmortem_markdown(
     if verdict["mitigation_proposed"]:
         postmortem += "- **Executed by the agent**: No (the agent proposes; execution is a human step)\n"
     else:
-        postmortem += "- No mitigation was proposed (the pipeline stopped before mitigation)\n"
+        postmortem += (
+            "- No mitigation was proposed (the pipeline stopped before mitigation)\n"
+        )
     if mitigation:
         action = mitigation.get("action")
         if action:
@@ -432,9 +431,13 @@ def render_postmortem_markdown(
     if not verdict["mitigation_proposed"]:
         # Saída antecipada (sem incidente, diagnóstico FAILED): nada foi
         # mitigado, e "completed all stages" seria falso.
-        pipeline_lesson = "Pipeline stopped before mitigation (see State Machine Transitions)"
+        pipeline_lesson = (
+            "Pipeline stopped before mitigation (see State Machine Transitions)"
+        )
     elif awaiting_human:
-        pipeline_lesson = "Pipeline stopped at the human approval gate (mitigation awaiting approval)"
+        pipeline_lesson = (
+            "Pipeline stopped at the human approval gate (mitigation awaiting approval)"
+        )
     else:
         pipeline_lesson = (
             "Incident response pipeline completed all stages "
@@ -450,11 +453,15 @@ def render_postmortem_markdown(
     elif not diagnosis:
         diagnosis_lesson = "No diagnosis was run"
     elif llm_model == "heuristic":
-        diagnosis_lesson = f"Heuristic diagnosis provided {confidence}-confidence assessment"
+        diagnosis_lesson = (
+            f"Heuristic diagnosis provided {confidence}-confidence assessment"
+        )
     elif llm_model == "unknown":
         diagnosis_lesson = f"Diagnosis provided {confidence}-confidence assessment"
     else:
-        diagnosis_lesson = f"LLM diagnosis ({llm_model}) provided {confidence}-confidence assessment"
+        diagnosis_lesson = (
+            f"LLM diagnosis ({llm_model}) provided {confidence}-confidence assessment"
+        )
     postmortem += f"""
 ## Lessons Learned
 

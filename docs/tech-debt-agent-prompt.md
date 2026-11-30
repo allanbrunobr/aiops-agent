@@ -33,7 +33,10 @@ Padrão atual (ambos):
 ```python
 try:
     import _aiops_rust as _rust
-    _RUST_AVAILABLE = hasattr(_rust, "compute_ewma_slope")  # (trace: detect_latency_drift)
+
+    _RUST_AVAILABLE = hasattr(
+        _rust, "compute_ewma_slope"
+    )  # (trace: detect_latency_drift)
 except ImportError:
     _rust = None
     _RUST_AVAILABLE = False
@@ -61,9 +64,11 @@ defaults + retorno). Assinaturas de referência (verifique no Rust):
    caminho Python puro roda). Padrão sugerido (valide com mypy + Pyright):
    ```python
    from types import ModuleType
+
    _rust: ModuleType | None
    try:
        import _aiops_rust as _rust_mod
+
        _rust = _rust_mod
        _RUST_AVAILABLE = hasattr(_rust_mod, "compute_ewma_slope")
    except ImportError:

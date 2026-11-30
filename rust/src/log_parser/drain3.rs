@@ -135,8 +135,8 @@ impl Drain3 {
         let mut cur_idx = first_layer_idx;
 
         // Navegar prefixo até max_node_depth
-        let mut cur_depth = 1usize;
-        for token in tokens {
+        for (i, token) in tokens.iter().enumerate() {
+            let cur_depth = i + 1;
             if cur_depth >= MAX_NODE_DEPTH {
                 break;
             }
@@ -152,8 +152,6 @@ impl Drain3 {
             } else {
                 return None;
             }
-
-            cur_depth += 1;
         }
 
         // Coletar cluster_ids do nó folha e encontrar melhor match
@@ -251,8 +249,8 @@ impl Drain3 {
             return;
         }
 
-        let mut current_depth = 1usize;
-        for token in tokens {
+        for (i, token) in tokens.iter().enumerate() {
+            let current_depth = i + 1;
             if current_depth >= MAX_NODE_DEPTH || current_depth >= token_count {
                 // Nó folha: limpar IDs obsoletos e adicionar novo cluster
                 self.nodes[cur_idx]
@@ -297,7 +295,6 @@ impl Drain3 {
             };
 
             cur_idx = next_idx;
-            current_depth += 1;
         }
     }
 

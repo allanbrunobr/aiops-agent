@@ -30,12 +30,32 @@ class TestAllScenariosCompleteSuccessfully:
     """Testes parametrizados: todos os cenários completam pipeline (AC #1)."""
 
     def test_pipeline_succeeds(self, scenario_pipeline_bundle) -> None:
-        """Pipeline completo deve retornar success=True para todo cenário."""
+        """Pipeline completa até um estado terminal coerente (contrato B5).
+
+        ``success`` só é True quando ``terminal_state == "RESOLVED"``;
+        ``AWAITING_APPROVAL`` (ação pendente/bloqueada) é desfecho honesto com
+        ``success=False``, não falha da pipeline.
+        """
         result = scenario_pipeline_bundle["result"]
         name = scenario_pipeline_bundle["scenario_name"]
-        assert result.get("success") is True, (
-            f"Pipeline falhou para cenário '{name}': {result}"
+        terminal = result.get("terminal_state")
+        assert terminal in {"RESOLVED", "AWAITING_APPROVAL", "FAILED"}, (
+            f"Cenário '{name}': terminal_state inválido: {terminal!r}"
         )
+        assert result.get("success") is (terminal == "RESOLVED"), (
+            f"Cenário '{name}': success={result.get('success')!r} "
+            f"inconsistente com terminal_state={terminal!r}"
+        )
+        assert terminal != "FAILED", f"Pipeline falhou para cenário '{name}': {result}"
+        stages = result.get("stages", {})
+        for stage in (
+            "detection",
+            "diagnosis",
+            "mitigation",
+            "safety_validation",
+            "verification",
+        ):
+            assert stage in stages, f"Cenário '{name}': estágio '{stage}' ausente"
 
     def test_stage_keys_are_identical(self, scenario_pipeline_bundle) -> None:
         """result['stages'] deve ter chaves idênticas para todo cenário (AC #3)."""
@@ -46,6 +66,8 @@ class TestAllScenariosCompleteSuccessfully:
             "verification",
             "safety_validation",
             "remediation_validation",
+            "safety_decision",
+            "prediction",
         }
         result = scenario_pipeline_bundle["result"]
         name = scenario_pipeline_bundle["scenario_name"]
@@ -72,10 +94,12 @@ class TestAllScenariosCompleteSuccessfully:
             "DIAGNOSING",
             "MITIGATING",
             "VERIFYING",
-            "RESOLVED",
         }
         result = scenario_pipeline_bundle["result"]
         name = scenario_pipeline_bundle["scenario_name"]
+        # B5: o estado terminal honesto (RESOLVED ou AWAITING_APPROVAL) também
+        # precisa ter sido visitado.
+        required_states.add(result["terminal_state"])
         states_visited = {t["to"] for t in result.get("timeline", [])}
         missing = required_states - states_visited
         assert not missing, f"Cenário '{name}': estados não visitados: {missing}"

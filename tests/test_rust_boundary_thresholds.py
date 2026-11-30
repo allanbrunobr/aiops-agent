@@ -29,7 +29,9 @@ class _FakeRust:
     # Assinaturas espelham a bridge PyO3 real (rust/src/*/bridge.rs): os
     # limiares chegam como kwargs e são registrados na ordem posicional.
     def filter_metrics(self, metrics, sigma_threshold=3.0, baseline_ratio=0.5):
-        self.calls.append(("filter_metrics", (metrics, sigma_threshold, baseline_ratio)))
+        self.calls.append(
+            ("filter_metrics", (metrics, sigma_threshold, baseline_ratio))
+        )
         return []
 
     def filter_traces(self, spans, percentile_threshold=95.0, max_hops=3):

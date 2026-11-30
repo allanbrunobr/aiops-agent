@@ -12,6 +12,6 @@
       "gates CI: format+check+unit2206+integration/snapshot+mypy total+clippy+cargo test 56",
       "commit fix(ci); passes=true"
     ],
-    "passes": false
+    "passes": true
   }
 ]

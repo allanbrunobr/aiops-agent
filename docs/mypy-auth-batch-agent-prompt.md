@@ -21,10 +21,11 @@ ignore_errors = False
 1. **`auth/keys.py:63`** (9 erros union-attr) + **`:75/:76`** (6 erros union-attr `.n`/`.e`): em `public_key_to_jwk`, `key = load_pem_public_key(...)` é uma union de muitos tipos de chave; só `RSAPublicKey` tem `public_numbers()` retornando `RSAPublicNumbers` (com `.n`/`.e`). A função é RSA-específica (kty RSA, alg RS256). **Correção**: estreite com guard `isinstance`:
    ```python
    from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
+
    key = load_pem_public_key(public_key_pem.encode())
    if not isinstance(key, RSAPublicKey):
        raise ValueError("public_key_to_jwk espera chave pública RSA")
-   pub_numbers = key.public_numbers()   # RSAPublicNumbers — .n/.e válidos
+   pub_numbers = key.public_numbers()  # RSAPublicNumbers — .n/.e válidos
    ```
    **Remova** o `# type: ignore[attr-defined]` existente na linha do `public_numbers()`. O guard é behavior-preserving para PEM RSA válido (entrada sempre RSA neste fluxo); para não-RSA levanta ValueError em vez de AttributeError — ambos falham, sem regressão de caminho feliz.
 2. **`auth/oidc_validator.py:121`** (1 erro arg-type): `pyjwt.decode(token, public_key, ...)` — `public_key` vem de `self._find_key(jwks, kid)` cujo retorno está tipado `object`. **Correção**: tipe o retorno de `_find_key` com o tipo aceito por pyjwt (ex.: `RSAPublicKey | EllipticCurvePublicKey | Ed25519PublicKey | Ed448PublicKey | str | bytes`, ou o alias que pyjwt exporta), OU faça `cast(...)` no ponto de uso. Leia `_find_key` e escolha a opção que NÃO muda comportamento. NÃO use `Any`/`type: ignore` genérico.

@@ -329,9 +329,18 @@ class TestUnknownFaultPipeline:
     def test_pipeline_completes_successfully(
         self, unknown_fault_pipeline_result
     ) -> None:
-        """Pipeline completo deve concluir sem erros para unknown-fault."""
+        """Pipeline conclui em estado terminal coerente (contrato B5).
+
+        ``success`` só é True em RESOLVED; AWAITING_APPROVAL é desfecho honesto.
+        """
         result = unknown_fault_pipeline_result
-        assert result.get("success") is True, f"Pipeline falhou: {result}"
+        terminal = result.get("terminal_state")
+        assert terminal in {"RESOLVED", "AWAITING_APPROVAL"}, (
+            f"Pipeline falhou: {result}"
+        )
+        assert result.get("success") is (terminal == "RESOLVED"), (
+            f"success inconsistente com terminal_state={terminal!r}"
+        )
 
     def test_pipeline_diagnosis_is_low_confidence(
         self, unknown_fault_pipeline_result
@@ -358,7 +367,8 @@ class TestUnknownFaultPipeline:
         assert "DIAGNOSING" in states_visited
         assert "MITIGATING" in states_visited
         assert "VERIFYING" in states_visited
-        assert "RESOLVED" in states_visited
+        # B5: estado terminal honesto (RESOLVED ou AWAITING_APPROVAL).
+        assert unknown_fault_pipeline_result["terminal_state"] in states_visited
 
     def test_pipeline_has_safety_validation(
         self, unknown_fault_pipeline_result

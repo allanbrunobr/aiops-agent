@@ -10,6 +10,8 @@ Lotes 1-3 feitos (auth d698b3f, interfaces/http 980621c, interfaces/mcp+cli fac2
 **Correção RAIZ** (type-only, behavior-preserving — o runtime já aceita seed kwarg/opcional): troque o alias por um Protocol com seed opcional:
 ```python
 from typing import Protocol
+
+
 class ScenarioFn(Protocol):
     def __call__(self, seed: int = ...) -> dict[str, Any]: ...
 ```

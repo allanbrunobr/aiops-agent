@@ -153,7 +153,10 @@ class TestSseHeaderAuthNegatives:
             _sse(monkeypatch, self.CLIENTS).post(
                 "/mcp/messages",
                 content=b"{}",
-                headers={"X-Client-Id": "assistant-agent", "X-Client-Secret": "hdr-secret"},
+                headers={
+                    "X-Client-Id": "assistant-agent",
+                    "X-Client-Secret": "hdr-secret",
+                },
             )
 
     def test_empty_allow_list_admits_nobody(self, monkeypatch):
