@@ -25,6 +25,18 @@ O monitor contínuo (`pipeline/continuous_monitor.py`, camada barata sem LLM) de
 | lead time médio (todos os detectados) | 20.8 min |
 | noise_heavy com aviso | 0/5 |
 
+## Independência / circularidade
+
+O backtest replaya o **mesmo gerador sintético** (`data/hpa_saturation_scenario` e as séries
+do D5) que injeta o padrão que o preditor espera detectar. Logo é um teste de **regressão**
+do preditor contra o seu próprio modelo sintético — **não** uma validação independente de
+mundo real. Recall e precision medem **coerência interna**, não generalização: um recall
+alto aqui não prova que o monitor detecta saturação em produção.
+
+A checagem independente é a carga observada (AL1): dado real de RSS medido pelo SO, não
+produzido pela nossa fórmula (ainda controlada, não produção). Até ela, leia estes números
+como "o preditor não regrediu", não como "o preditor funciona no mundo".
+
 ## Limite honesto
 
 Nas seeds 44, 45 e 46 do cenário HPA o monitor **não avisa** (recall HPA = 2/5). A memória

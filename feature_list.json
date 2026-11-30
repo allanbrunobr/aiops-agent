@@ -12,7 +12,7 @@
       "commit 'docs(obs): B relabel circularidade sintética'",
       "passes=true"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "number": 2,

@@ -3,6 +3,8 @@ from __future__ import annotations
 """
 Backtest do monitor contínuo (VB4).
 
+Validação SINTÉTICA (gerador-vs-preditor); não é dado independente de produção.
+
 Replaya TICK A TICK, via ``CsvMetricsSource`` + ``ContinuousMonitor`` (camada
 barata, sem LLM), duas famílias de séries:
 

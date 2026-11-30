@@ -3,6 +3,8 @@ from __future__ import annotations
 """
 Harness de backtest do estágio preditivo (D5).
 
+Validação SINTÉTICA (gerador-vs-preditor); não é dado independente de produção.
+
 Gera séries sintéticas com falhas injetadas (pool exhaustion, saturação de HPA,
 vazamento de memória) e séries sem falha (flat, ruído puro), replaya
 ``run_predictive_stage`` JANELA a JANELA (batch: cada janela é um relatório
