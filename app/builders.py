@@ -36,6 +36,7 @@ if TYPE_CHECKING:
     from application.ports.reporter import Reporter
     from blueprint.nodes import PipelineDefinition
     from config.loader import AppConfig, RagConfig
+    from core.agent_telemetry import AgentTelemetry
     from rag.memory import IncidentMemoryDB
     from rag.reranker import DomainReranker
 
@@ -179,6 +180,7 @@ def build_agent_orchestrator(
     memory_db: IncidentMemoryDB | None = None,
     reporter: Reporter | None = None,
     seed_skills: bool = True,
+    telemetry: AgentTelemetry | None = None,
 ) -> AgentOrchestrator:
     """AgentOrchestrator (Estágio 2) com memória episódica e skill router.
 
@@ -210,7 +212,7 @@ def build_agent_orchestrator(
 
     max_calls = getattr(getattr(config, "blueprint", None), "max_llm_calls", 15)
     if not isinstance(client, CountingLLMClient):
-        client = CountingLLMClient(client, max_calls=max_calls)
+        client = CountingLLMClient(client, max_calls=max_calls, telemetry=telemetry)
     return AgentOrchestrator(
         client=client,
         model=resolve_llm_model(config),

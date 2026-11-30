@@ -3,7 +3,9 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import PlainTextResponse
 
+from core.agent_telemetry import AgentTelemetry
 from interfaces.http.metrics.pipeline import PipelineMetricsCollector
 
 router = APIRouter(prefix="/api/v1", tags=["metrics"])
@@ -24,3 +26,24 @@ async def get_pipeline_metrics(
     (p50/p90/p99), e duração por estágio.
     """
     return collector.get_summary()
+
+
+def get_agent_telemetry() -> AgentTelemetry:
+    """Placeholder — substituído pelo composition root em server/app.py."""
+    raise NotImplementedError("Telemetry must be injected via app.dependency_overrides")
+
+
+@router.get("/metrics/agent")
+async def get_agent_metrics(
+    telemetry: AgentTelemetry = Depends(get_agent_telemetry),
+) -> dict[str, Any]:
+    """Auto-telemetria do agente: chamadas LLM, tokens, latência, escaladas."""
+    return telemetry.get_summary()
+
+
+@router.get("/metrics/agent/prometheus", response_class=PlainTextResponse)
+async def get_agent_metrics_prometheus(
+    telemetry: AgentTelemetry = Depends(get_agent_telemetry),
+) -> str:
+    """Mesmas métricas em texto de exposição Prometheus."""
+    return telemetry.to_prometheus()

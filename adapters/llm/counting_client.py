@@ -9,9 +9,11 @@ orchestrator`` envolve o cliente com ``max_calls=config.blueprint.max_llm_calls`
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 from application.ports.llm_client import LLMClient
+from core.agent_telemetry import AgentTelemetry, extract_usage
 from core.llm_json import LLMBudgetExceeded
 
 
@@ -26,12 +28,18 @@ class CountingLLMClient:
     #: adapter concreto — evita violação da regra de camadas A6/ARQ-15.
     is_budget_wrapper = True
 
-    def __init__(self, inner: LLMClient, max_calls: int) -> None:
+    def __init__(
+        self,
+        inner: LLMClient,
+        max_calls: int,
+        telemetry: AgentTelemetry | None = None,
+    ) -> None:
         if max_calls < 1:
             raise ValueError("max_calls must be >= 1")
         self._inner = inner
         self.max_calls = max_calls
         self.calls = 0
+        self.telemetry = telemetry
 
     def create_message(self, **kwargs: Any) -> Any:
         if self.calls + 1 > self.max_calls:
@@ -39,7 +47,18 @@ class CountingLLMClient:
                 f"LLM call limit exceeded: {self.calls + 1} > {self.max_calls}"
             )
         self.calls += 1
-        return self._inner.create_message(**kwargs)
+        if self.telemetry is None:
+            return self._inner.create_message(**kwargs)
+        start = time.monotonic()
+        try:
+            response = self._inner.create_message(**kwargs)
+        except Exception:
+            self.telemetry.record_llm_call(time.monotonic() - start, None)
+            raise
+        self.telemetry.record_llm_call(
+            time.monotonic() - start, extract_usage(response)
+        )
+        return response
 
     @property
     def remaining(self) -> int:

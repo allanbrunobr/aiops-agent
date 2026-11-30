@@ -3,7 +3,7 @@
     "id": "ST1",
     "title": "Auto-telemetria do agente (tokens/latência/escaladas)",
     "description": "Estender wrapper LLM p/ capturar tokens+latência; métricas agent_llm_* via coletor/endpoint existente; sem deps novas; mypy total Success; 2169 unit.",
-    "passes": false
+    "passes": true
   },
   {
     "id": "EG1",
