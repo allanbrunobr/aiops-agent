@@ -1,16 +1,19 @@
 [
   {
+    "id": "FB2",
     "number": 1,
     "category": "functional",
-    "title": "CI2: ML-isolation test robusto (subprocess collect-only)",
-    "description": "spec .long-run/ci2-task.txt; test_smoke TestMLIsolation order-dependent falha no job Rust com ML instalado; subprocess --collect-only",
+    "title": "FB2: seção Human Feedback no postmortem",
+    "description": "SPEC AUTORITATIVA: docs/f5-4-fb2-feedback-postmortem-prompt.md. Adicionar seção Human Feedback (markdown+JSON) via get_mitigation_feedback; backward-compat snapshot default intacto 2206 unit.",
     "dependencies": "none",
     "steps": [
-      "Reescrever test_no_ml_imports_on_collection p/ subprocess collect-only sys.modules check",
-      "pytest tests/ -m 'not real_rag' verde (comando job Rust)",
-      "unit 2206 + mypy tests + ruff format/check",
-      "commit fix(ci); passes=true"
+      "Ler spec docs/f5-4-fb2-feedback-postmortem-prompt.md",
+      "Popular result[human_feedback] no nó blueprint (porta incident_memory)",
+      "render_postmortem_markdown + serialize_result seção condicional",
+      "Testes tests/test_postmortem_human_feedback.py (com/sem feedback)",
+      "Verificar unit+snapshot+not real_rag+mypy total+ruff",
+      "Commit FB2 + passes=true"
     ],
-    "passes": true
+    "passes": false
   }
 ]
