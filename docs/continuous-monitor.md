@@ -103,7 +103,7 @@ com estas limitações (review: `MEDIUM-1` e `LOW-3` em [`review-qwen-result.md`
 - Calibração (EWMA 0,9×request, sustentado 0,8×request) foi ajustada neste mesmo cenário
   sintético; não há conjunto de validação independente.
 - Calibração específica do cenário HPA; outras métricas usam padrões genéricos.
-- Sem persistência de estado entre execuções; sem alta disponibilidade do monitor.
+- Persistência do estado de escalada entre restarts é opt-in (`EscalationHook(state_path=...)`, EG1; sem flag de CLI); sem alta disponibilidade do monitor (só self-health em log).
 - Prometheus testado apenas contra mocks/ambiente local, não contra produção.
 - Futuro: limiar por métrica/calibração automática, execução real mediada por aprovação,
   validação em dados reais.

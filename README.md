@@ -59,6 +59,9 @@ The implementation is based on seven academic AIOps papers (2024–2025). See [A
 - **Safety layers**: sanitization against adversarial payloads, *blast radius* calculation, version/CVE checks and *Transactional No-Regression* (TNR). TNR verification is **simulated** in this prototype — no action is ever executed on real infrastructure (see `SECURITY.md`): the pre-action snapshot is derived from incident telemetry, the post-action snapshot is a declared deterministic projection of the action's effect, and reports/audit events carry `verification_mode: "simulated"` so simulation is never presented as real validation.
 - **Predictive detection**: risk score and degradation ETA before the incident happens.
 - **Interfaces**: CLI, real-time web dashboard (WebSocket), MCP server (stdio/SSE), A2A API and webhook normalizers (Grafana, PagerDuty, Databricks).
+- **Honest terminal state**: `RESOLVED` with `success=true` only when TNR was *measured* or the action is read-only and auto-approved by policy; otherwise the run ends `AWAITING_APPROVAL` with exit `3` (see [Terminal state](#terminal-state-resolved-vs-awaiting_approval)).
+- **Human feedback loop**: an operator's approved/rejected verdict on a mitigation feeds back into the skill ranking (see [Human feedback on mitigations](#human-feedback-on-mitigations)).
+- **Agent self-telemetry**: LLM calls, tokens, latency and escalations are counted by the agent itself (see [Agent self-telemetry](#agent-self-telemetry)).
 - **Progressive Slack notifications** (Block Kit) and optional Jira issue creation.
 - **Optional Rust acceleration** (PyO3) for the performance-critical stages, with automatic fallback to Python.
 
@@ -189,6 +192,31 @@ python main.py [options]
 
 Precedence: **2 > 3 > 0** (regression wins over approval). Full matrix: [`docs/exit-codes.md`](docs/exit-codes.md).
 
+### Terminal state: `RESOLVED` vs `AWAITING_APPROVAL`
+
+The run's final state is classified by a pure function (`domain/terminal_state.py::classify_terminal`, labels in `interfaces/cli/exit_codes.py`):
+
+| State | `success` | When |
+|-------|-----------|------|
+| `RESOLVED` | `true` | TNR was **measured** (`verification_mode` `real`/`measured`) and succeeded; or the proposed action is read-only and auto-approved by policy (`APPROVED`: no human approval required + LOW risk + allowlist); or no action was proposed |
+| `AWAITING_APPROVAL` | `false` | An action was proposed but not verified by a measurement (`not_verified`, or TNR `simulated`), or the safety verdict is `NEEDS_REVIEW` → exit `3` |
+| `FAILED` | `false` | TNR `regression`, `rollback_complete` or `error` → exit `2` |
+
+There is never `RESOLVED` + `success=true` with an unverified TNR and a pending action. Since TNR is simulated in this prototype, the default scenario ends `AWAITING_APPROVAL` with exit `3` — that is the honest outcome, not a failure of the run. Matrix and rationale: [`docs/exit-codes.md`](docs/exit-codes.md).
+
+### Human feedback on mitigations
+
+An operator can record whether a mitigation (a skill) was useful. The verdict (`approved`/`rejected`) is stored in a `mitigation_feedback` table and fed into that skill's score (`rag/memory.py::record_mitigation_feedback`, EMA with α=0.3), so it influences ranking over time.
+
+```bash
+python main.py --feedback-skill seed-connection-pool \
+               --feedback-incident INC-123 \
+               --feedback-decision rejected \
+               --reviewer alice --reason "did not help"   # --reviewer defaults to 'operator'; --reason is optional
+```
+
+The three `--feedback-*` flags go together (otherwise exit `1`). This mode does not run the pipeline; it prints the new score and exits `0` (unknown skill: exit `1`). **Honest scope:** the feedback is a signal of *perceived usefulness*. It does not replace measured TNR, a single verdict shifts a score without fixing it, and `--reason` is audit text only (not validated). Details: [`docs/human-feedback-loop.md`](docs/human-feedback-loop.md).
+
 ---
 
 ## Vigia Barato — monitoramento contínuo
@@ -215,6 +243,16 @@ python scripts/run_continuous_demo.py
 | `--monitor-service NOME` | Serviço informado na escalada | `hpa-demo` |
 
 **Exit codes do `--monitor`:** `0` sem escalada · `1` argumentos/fonte inválidos ou falha · `3` houve escalada (aprovação humana obrigatória).
+
+**Governança da escalada (EG1).** A deduplicação "um incidente aberto → um diagnóstico" do `EscalationHook` pode ser **persistida entre restarts**, mas é *opt-in*: só com `state_path` (`EscalationHook(..., state_path=...)`); sem ele tudo segue em memória. Não há flag de CLI para isso. O monitor expõe ainda um *self-health* (`ContinuousMonitor.health`: ticks processados, escaladas, última escalada, estado da fonte `OK`/`FAIL` e falhas consecutivas), registrado em log. É governança do próprio vigia, não alta disponibilidade. Código: `pipeline/continuous_monitor.py`.
+
+**Checagem com carga observada (AL1).** O backtest sintético é circular (calibrado e medido no mesmo gerador). Para *esta* checagem a circularidade foi quebrada: `scripts/observed_workload.py` sobe um subprocesso "leaker" com teto (≤ 250 MB, ≤ 90 s), mede a RSS **real** dele via `ps -o rss=` (número do SO, não da nossa fórmula) e reproduz o CSV no `ContinuousMonitor`.
+
+```bash
+python -m scripts.observed_workload --output-dir /tmp/obs
+```
+
+**Rótulo honesto:** é um *experimento controlado observado* — 1 métrica (RSS), 1 rampa, 1 máquina de dev — e **não** é recall/precision de produção nem valida o monitor em carga real de serviços. Lead times observados nas medições registradas: ≈ 20 s (150 MB em 30 s) e ≈ 53 s (200 MB em 60 s); variam por máquina. Detalhes e limites: [`docs/vigia-barato-backtest.md`](docs/vigia-barato-backtest.md#checagem-independente-carga-observada).
 
 **Escopo honesto.** É uma prova de conceito: os dados são simulados, o fluxo é fail-closed, o monitor **nunca executa infraestrutura** — só propõe (verificação TNR sempre `simulated`) e toda ação exige aprovação humana. Não há alegação de operação em produção 24/7. Recall/precision/lead time medidos estão em [`docs/vigia-barato-backtest.md`](docs/vigia-barato-backtest.md), com os limites (ex.: o HPA não é detectado em todas as seeds).
 
@@ -369,6 +407,12 @@ python -m interfaces.http                      # --host, --port, --config
 
 A2A requires a Bearer JWT, and the OAuth server is mounted only when a signing key is configured (see [`SECURITY.md`](SECURITY.md)). MCP over SSE is off by default; when enabled, its default `auth_method` is `header`. The accuracy, metrics, knowledge and admin routers in `interfaces/http/` are **not** mounted.
 
+### Agent self-telemetry
+
+`AgentTelemetry` (`core/agent_telemetry.py`) counts the agent's own activity: LLM calls, input/output tokens, latency (p50/p90/p99) and escalations. It is fed by `CountingLLMClient` (tokens and latency of each call, `adapters/llm/counting_client.py`) and by the escalation hook. The HTTP router `interfaces/http/api/metrics.py` exposes it at `GET /api/v1/metrics/agent` (JSON) and `GET /api/v1/metrics/agent/prometheus` (Prometheus text format).
+
+> **Honest scope:** these are in-memory counters of one process (reset on restart), useful to see what the agent costs — not a monitoring backend. As noted above, the `metrics` router is **not mounted** by the default HTTP app; it has to be wired in (injecting `get_agent_telemetry`). Token counts depend on the LLM response carrying `usage`; without it nothing is counted.
+
 ---
 
 ## Rust extension (optional)
@@ -486,6 +530,9 @@ The papers are cited by title in [`docs/index.md`](docs/index.md). The PDF files
 ## Known limitations
 
 - **The webhook-triggered pipeline is still a stub.** The `infra/run_webhook_server.py` server receives, normalizes, deduplicates and queues alerts, but the `PipelineRunner` only logs `pipeline.stub_executed`. The full diagnosis runs through the CLI (`main.py`), the demo and the MCP and A2A interfaces.
+- **Terminal state ≠ validated fix.** With TNR simulated, a proposed action ends `AWAITING_APPROVAL` (exit `3`); `RESOLVED` is reserved for measured TNR or read-only auto-approved actions.
+- **The detection numbers are not production numbers.** The Vigia backtest is synthetic (circular); the observed-load check (AL1) is one controlled RSS ramp on one machine. Neither is recall/precision on real services, and the monitor has not been run 24/7 in production.
+- Escalation state persistence (EG1) is opt-in via the API only (no CLI flag); the agent self-telemetry endpoint is not mounted by default.
 - This is a **proof of concept**. Mitigation actions are proposed and validated, but they are not executed against real infrastructure.
 
 ---
@@ -497,6 +544,10 @@ The papers are cited by title in [`docs/index.md`](docs/index.md). The PDF files
 | [`docs/index.md`](docs/index.md) | Documentation index |
 | [`docs/architecture.md`](docs/architecture.md) | Architecture decisions, state machine and safety layers |
 | [`docs/development-guide.md`](docs/development-guide.md) | Development environment and conventions |
+| [`docs/exit-codes.md`](docs/exit-codes.md) | Terminal state (`RESOLVED`/`AWAITING_APPROVAL`/`FAILED`) and TNR × exit code matrix |
+| [`docs/human-feedback-loop.md`](docs/human-feedback-loop.md) | Human feedback loop on mitigations (FB1) |
+| [`docs/continuous-monitor.md`](docs/continuous-monitor.md) | Vigia Barato guide |
+| [`docs/vigia-barato-backtest.md`](docs/vigia-barato-backtest.md) | Synthetic backtest and independent observed-load check (AL1) |
 | [`docs/adr/`](docs/adr/) | Architecture Decision Records |
 | [`infra/README.md`](infra/README.md) | Local Docker environment (Grafana, Prometheus, Slack mock) |
 | [`infra/SLACK-SETUP.md`](infra/SLACK-SETUP.md) | Setting up a real Slack App |

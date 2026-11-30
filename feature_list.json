@@ -11,6 +11,6 @@
       "unit 2206+snapshot 17+ruff verdes; grep features>0",
       "commit docs; passes=true"
     ],
-    "passes": false
+    "passes": true
   }
 ]
