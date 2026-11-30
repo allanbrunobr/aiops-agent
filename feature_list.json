@@ -9,6 +9,6 @@
     "id": "EG1",
     "title": "Governança escalada: persistência estado opt-in + self-health",
     "description": "Persistência JSON opt-in do cooldown/rearm entre restarts (dedup JÁ existe, não reimplementar); self-health do monitor; mypy total Success; 2169 unit.",
-    "passes": false
+    "passes": true
   }
 ]

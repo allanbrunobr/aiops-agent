@@ -23,12 +23,15 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+import json
 import logging
+import os
 import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any
 
 from application.ports.telemetry_sources import MetricsSource
@@ -78,6 +81,66 @@ DEFAULT_REARM_MINUTES = 30.0
 VERIFICATION_MODE = "simulated"
 
 
+def _aware(ts: datetime) -> datetime:
+    return ts if ts.tzinfo else ts.replace(tzinfo=timezone.utc)
+
+
+def _elapsed(now: datetime, last: datetime) -> timedelta:
+    """``now - last`` tolerando mistura naive/aware (estado persistido)."""
+    if (now.tzinfo is None) == (last.tzinfo is None):
+        return now - last
+    return _aware(now) - _aware(last)
+
+
+class EscalationStateStore:
+    """Persistência JSON opt-in do ``_last`` de escalada por serviço (EG1).
+
+    Arquivo: ``{"<service>": "<iso timestamp>"}``. Escrita atômica
+    (tmp + ``os.replace``). Falhas de I/O ou arquivo corrompido nunca
+    derrubam o vigia: logam e seguem com estado vazio/em memória.
+    """
+
+    def __init__(self, path: str | Path) -> None:
+        self.path = Path(path)
+
+    def _read_all(self) -> dict[str, str]:
+        try:
+            raw = json.loads(self.path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return {}
+        except (OSError, ValueError):
+            logger.warning("continuous_monitor.state_load_failed", exc_info=True)
+            return {}
+        if not isinstance(raw, dict):
+            logger.warning("continuous_monitor.state_invalid")
+            return {}
+        return {k: v for k, v in raw.items() if isinstance(v, str)}
+
+    def load(self, service: str) -> datetime | None:
+        value = self._read_all().get(service)
+        if value is None:
+            return None
+        try:
+            return datetime.fromisoformat(value)
+        except ValueError:
+            logger.warning("continuous_monitor.state_invalid_timestamp")
+            return None
+
+    def save(self, service: str, last: datetime | None) -> None:
+        data = self._read_all()
+        if last is None:
+            data.pop(service, None)
+        else:
+            data[service] = last.isoformat()
+        tmp = self.path.with_name(self.path.name + ".tmp")
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp.write_text(json.dumps(data, sort_keys=True), encoding="utf-8")
+            os.replace(tmp, self.path)
+        except OSError:
+            logger.warning("continuous_monitor.state_save_failed", exc_info=True)
+
+
 @dataclass(frozen=True)
 class EscalationResult:
     """Resultado de uma escalada: proposta + postmortem, NUNCA execução."""
@@ -110,16 +173,25 @@ class EscalationHook:
         audit: Callable[[dict[str, Any]], None] | None = None,
         service: str = "unknown",
         rearm_minutes: float = DEFAULT_REARM_MINUTES,
+        state_path: str | Path | None = None,
     ) -> None:
         self.diagnose = diagnose
         self.notify = notify
         self.audit = audit
         self.service = service
         self.rearm = timedelta(minutes=rearm_minutes)
-        self._last: datetime | None = None
+        # EG1: persistência opt-in; sem ``state_path`` tudo segue em memória.
+        self._store = EscalationStateStore(state_path) if state_path else None
+        self._last: datetime | None = (
+            self._store.load(service) if self._store is not None else None
+        )
 
     def reset(self) -> None:
+        if self._last is None:
+            return
         self._last = None
+        if self._store is not None:
+            self._store.save(self.service, None)
 
     def __call__(
         self, tick: MonitorTick, window: tuple[datetime, datetime]
@@ -127,9 +199,11 @@ class EscalationHook:
         if not tick.should_escalate:
             self.reset()  # incidente encerrado → próxima subida escala de novo
             return None
-        if self._last is not None and tick.timestamp - self._last < self.rearm:
+        if self._last is not None and _elapsed(tick.timestamp, self._last) < self.rearm:
             return None
         self._last = tick.timestamp
+        if self._store is not None:
+            self._store.save(self.service, self._last)
         state = self._build_state(tick, window)
         warning_sent = self._warn(tick, state)
         error: str | None = None
@@ -247,6 +321,47 @@ async def _await(awaitable: Any) -> Any:
     return await awaitable
 
 
+@dataclass
+class MonitorHealth:
+    """Self-health do vigia (EG1): ticks, última escalada, estado da fonte."""
+
+    ticks_processed: int = 0
+    escalations_total: int = 0
+    last_escalation_at: datetime | None = None
+    source_ok: bool = True
+    consecutive_source_failures: int = 0
+    last_source_error: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "ticks_processed": self.ticks_processed,
+            "escalations_total": self.escalations_total,
+            "last_escalation_at": (
+                self.last_escalation_at.isoformat() if self.last_escalation_at else None
+            ),
+            "source_status": "OK" if self.source_ok else "FAIL",
+            "consecutive_source_failures": self.consecutive_source_failures,
+            "last_source_error": self.last_source_error,
+        }
+
+    def to_prometheus(self) -> str:
+        """Exposição Prometheus (mesmo estilo de ``AgentTelemetry``)."""
+        last = self.last_escalation_at.timestamp() if self.last_escalation_at else 0
+        return (
+            "# TYPE agent_monitor_ticks_total counter\n"
+            f"agent_monitor_ticks_total {self.ticks_processed}\n"
+            "# TYPE agent_monitor_escalations_total counter\n"
+            f"agent_monitor_escalations_total {self.escalations_total}\n"
+            "# TYPE agent_monitor_last_escalation_timestamp_seconds gauge\n"
+            f"agent_monitor_last_escalation_timestamp_seconds {last}\n"
+            "# TYPE agent_monitor_source_up gauge\n"
+            f"agent_monitor_source_up {1 if self.source_ok else 0}\n"
+            "# TYPE agent_monitor_source_failures_consecutive gauge\n"
+            f"agent_monitor_source_failures_consecutive "
+            f"{self.consecutive_source_failures}\n"
+        )
+
+
 class ContinuousMonitor:
     """Loop barato: ``tick(now)`` é determinístico e testável sem sleep."""
 
@@ -285,6 +400,7 @@ class ContinuousMonitor:
         self.history: list[MonitorTick] = []
         self.escalation = escalation
         self.escalations: list[EscalationResult] = []
+        self.health = MonitorHealth()
 
     def _points(self, now: datetime) -> dict[str, list[MetricPoint]]:
         by_name: dict[str, list[MetricPoint]] = {}
@@ -307,7 +423,21 @@ class ContinuousMonitor:
         """Avalia a janela terminada em ``now`` (sem sleep, sem relógio)."""
         best: MetricTrendSignal | None = None
         saturation: SaturationSignal | None = None
-        for name, points in self._points(now).items():
+        try:
+            by_name = self._points(now)
+        except Exception as exc:  # estado da fonte p/ self-health; propaga igual
+            self.health.source_ok = False
+            self.health.consecutive_source_failures += 1
+            self.health.last_source_error = str(exc)
+            logger.warning(
+                "continuous_monitor.health source=FAIL consecutive=%d",
+                self.health.consecutive_source_failures,
+            )
+            raise
+        self.health.source_ok = True
+        self.health.consecutive_source_failures = 0
+        self.health.last_source_error = None
+        for name, points in by_name.items():
             if len(points) < MIN_SERIES_POINTS:
                 continue
             values = [p.value for p in points]
@@ -350,6 +480,7 @@ class ContinuousMonitor:
         )
         result = MonitorTick(now, score, level, eta, saturation, should_escalate)
         self.history.append(result)
+        self.health.ticks_processed += 1
         if self.escalation is not None:
             try:
                 esc = self.escalation(result, (now - self.window, now))
@@ -358,6 +489,9 @@ class ContinuousMonitor:
                 esc = None
             if esc is not None:
                 self.escalations.append(esc)
+                self.health.escalations_total += 1
+                self.health.last_escalation_at = result.timestamp
+                logger.info("continuous_monitor.health %s", self.health.to_dict())
         return result
 
     async def atick(self, now: datetime) -> MonitorTick:
