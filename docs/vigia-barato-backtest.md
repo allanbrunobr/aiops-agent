@@ -37,6 +37,32 @@ A checagem independente é a carga observada (AL1): dado real de RSS medido pelo
 produzido pela nossa fórmula (ainda controlada, não produção). Até ela, leia estes números
 como "o preditor não regrediu", não como "o preditor funciona no mundo".
 
+## Checagem independente (carga observada)
+
+`scripts/observed_workload.py` (AL1) gera dado **real**, não sintetizado pela nossa fórmula:
+um subprocesso "leaker" aloca memória devagar e com teto (150-250 MB, 30-90 s) e a RSS dele é
+amostrada a cada 1 s via `ps -o rss= -p <pid>` — número medido **pelo SO**, independente de
+`data/hpa_saturation_scenario`. O CSV (`timestamp,service,metric_name,value`,
+`observed-leaker`/`memory_rss_kb`) é replayado no `ContinuousMonitor` via `CsvMetricsSource`,
+um tick por amostra, medindo slope>0, primeiro aviso, escalada e lead time (primeiro aviso →
+platô, definido como 95% do pico observado). `tests/test_observed_workload.py`
+(`slow`+`integration`) asserta que o preditor avisa a subida real antes do platô.
+
+Observado (M5 de dev, uma execução por configuração, não é estatística):
+
+| configuração | slope>0 | 1º aviso/escalada | platô | lead time |
+|---|---|---|---|---|
+| 150 MB / 30 s | t+4 s | t+10 s | t+30 s | ~20 s |
+| 200 MB / 60 s | t+4 s | t+10 s | t+63 s | ~53 s |
+
+Limites (honestos): é um experimento **controlado e observado**, **não produção** — uma
+métrica (RSS), um padrão (rampa linear com teto), uma máquina. Prova que o preditor enxerga
+uma subida de memória real que ele não gerou; não prova recall/precision em produção. O
+teste faz skip (não passa em falso) se o SO não deixar a RSS chegar a 50% do teto — sob
+pressão de memória o macOS pagina o working set, por isso o leaker re-toca as páginas e usa
+bytes aleatórios (incompressíveis). Stdlib-only, sem infra real, subprocesso sempre morto
+no `finally`, saída em diretório temporário (nunca `output/`).
+
 ## Limite honesto
 
 Nas seeds 44, 45 e 46 do cenário HPA o monitor **não avisa** (recall HPA = 2/5). A memória

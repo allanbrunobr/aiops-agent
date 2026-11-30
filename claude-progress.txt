@@ -366,3 +366,8 @@ Feature 1 — A1: testes real-RAG com modelo real (ROBUSTNESS_PLAN.md §3 A1).
 - rag/memory.py: tabela mitigation_feedback (+índice skill_id,timestamp DESC), record_mitigation_feedback (valida decision, audita, realimenta via update_skill_score EMA α=0.3; skill inexistente → ""), get_mitigation_feedback. Porta IncidentMemory atualizada.
 - CLI: --feedback-skill/--feedback-incident/--feedback-decision/--reviewer/--reason (as três primeiras juntas, senão exit 1); main._record_feedback imprime novo score, exit 0 (skill inexistente → 1). Sem as flags, fluxo idêntico. Routing intocado.
 - tests/test_mitigation_feedback.py (11) + docs/human-feedback-loop.md. Verde M5 (M5_LEVE=1): unit 2206 passed/7 skipped; snapshot 17 passed inalterados; mypy produção 121 Success; mypy tests/scripts Success; ruff ok. Sem ignores.
+
+## Sessão AL1 — carga real observada + replay → passes:true
+- scripts/observed_workload.py (stdlib, sem psutil): leaker com teto (≤250 MB, ≤90 s) amostrado via `ps -o rss=`; CSV compatível CsvMetricsSource; replay no ContinuousMonitor. Descobertas: bytes constantes são comprimidos pelo macOS e sob pressão de memória o SO pagina o working set → leaker usa os.urandom e re-toca as páginas.
+- tests/test_observed_workload.py (slow+integration, 3 testes; skip se RSS não chegar a 50% do teto). Lead time observado: 150MB/30s ≈ 20 s; 200MB/60s ≈ 53 s (1º aviso t+10 s). Controlado, NÃO produção.
+- Docs: seção "Checagem independente (carga observada)". Verde M5: unit 2206/7 skip; snapshot 17; mypy 121+218 Success; ruff ok.

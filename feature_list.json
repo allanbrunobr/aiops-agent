@@ -29,6 +29,6 @@
       "commit 'feat(obs): AL1 carga observada real + replay'",
       "passes=true"
     ],
-    "passes": false
+    "passes": true
   }
 ]
