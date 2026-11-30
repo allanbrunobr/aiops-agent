@@ -1,0 +1,35 @@
+[
+  {
+    "number": 1,
+    "category": "functional",
+    "title": "B: relabel honesto da circularidade sintética",
+    "description": "SPEC docs/observed-validation-agent-prompt.md tarefa B. Explicitar em docs/vigia-barato-backtest.md + docstrings backtest_continuous/predictive que o backtest valida contra o MESMO gerador (circularidade)=teste regressão NÃO prova independente. Só texto, zero comportamento/goldens/snapshots.",
+    "dependencies": "none",
+    "steps": [
+      "docs+docstrings",
+      "unit 2195+snapshot 17 idênticos",
+      "ruff+mypy total Success",
+      "commit 'docs(obs): B'",
+      "passes=true"
+    ],
+    "passes": false
+  },
+  {
+    "number": 2,
+    "category": "functional",
+    "title": "AL1: carga real observada (leaker+RSS) + replay independente",
+    "description": "SPEC docs/observed-validation-agent-prompt.md tarefa AL1. scripts/observed_workload.py leaker limitado+RSS real via ps (SEM psutil)→CSV→CsvMetricsSource+ContinuousMonitor replay→detecta subida real. tests/test_observed_workload.py slow. docs seção checagem independente. Dado real do SO independente do gerador.",
+    "dependencies": "1",
+    "steps": [
+      "observed_workload.py stdlib ps RSS limitado finally kill",
+      "CSV compatível CsvMetricsSource",
+      "replay ContinuousMonitor detecta",
+      "teste slow verde",
+      "docs seção",
+      "unit 2195+snapshot 17+mypy total Success+ruff",
+      "commit 'feat(obs): AL1'",
+      "passes=true"
+    ],
+    "passes": false
+  }
+]
