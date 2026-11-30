@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import sys
 from datetime import datetime
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -32,7 +33,7 @@ from tools.databricks_connector import (
 
 def _make_log_source(**kwargs) -> DatabricksLogSource:
     """Cria DatabricksLogSource com config minima para testes."""
-    defaults = {
+    defaults: dict[str, Any] = {
         "host": "https://test.databricks.com",
         "token": "dapi_test_token",
         "warehouse_id": "test_warehouse_123",
@@ -43,7 +44,7 @@ def _make_log_source(**kwargs) -> DatabricksLogSource:
 
 def _make_connection(**kwargs) -> DatabricksConnection:
     """Cria DatabricksConnection com config minima para testes."""
-    defaults = {
+    defaults: dict[str, Any] = {
         "host": "https://test.databricks.com",
         "token": "dapi_test_token",
         "warehouse_id": "test_warehouse_123",
@@ -721,7 +722,7 @@ def _current_connector_error():
 
 def _make_metrics_source(**kwargs) -> DatabricksMetricsSource:
     """Cria DatabricksMetricsSource com config minima para testes."""
-    defaults = {
+    defaults: dict[str, Any] = {
         "host": "https://test.databricks.com",
         "token": "dapi_test_token",
         "warehouse_id": "test_warehouse_123",
@@ -732,7 +733,7 @@ def _make_metrics_source(**kwargs) -> DatabricksMetricsSource:
 
 def _make_trace_source(**kwargs) -> DatabricksTraceSource:
     """Cria DatabricksTraceSource com config minima para testes."""
-    defaults = {
+    defaults: dict[str, Any] = {
         "host": "https://test.databricks.com",
         "token": "dapi_test_token",
         "warehouse_id": "test_warehouse_123",
@@ -1692,7 +1693,7 @@ class TestSharedConfiguration:
     @pytest.mark.unit
     def test_all_three_connectors_share_same_credentials(self):
         """Tres conectores podem ser instanciados com mesmos host/token/warehouse."""
-        config = {
+        config: dict[str, Any] = {
             "host": "https://shared.databricks.com",
             "token": "dapi_shared_token",
             "warehouse_id": "shared_wh_123",

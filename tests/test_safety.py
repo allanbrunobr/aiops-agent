@@ -13,6 +13,7 @@ Ref: Story 1.3 — Unit Tests for Safety Layer and PII Sanitization
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any, cast
 
 import pytest
 
@@ -60,7 +61,7 @@ def _make_health_snapshot(
 
 
 def _make_mitigation_action(
-    command: str = "kubectl rollout undo deployment/payment-svc",
+    command: str | None = "kubectl rollout undo deployment/payment-svc",
     description: str = "Increase connection pool size or rollback config change",
     risk_level: str = "LOW",
     rollback_command: str
@@ -71,7 +72,8 @@ def _make_mitigation_action(
 
     return MitigationAction(
         description=description,
-        command=command,
+        # testes passam command=None de propósito (comando ausente)
+        command=cast(str, command),
         risk_level=risk_level,
         rollback_command=rollback_command,
     )
@@ -461,11 +463,13 @@ class TestPreExecutionValidator:
         action = _make_mitigation_action(
             command="kubectl rollout restart deployment/x -n prod"
         )
-        for diagnosis in (None, {}, {"affected_services": []}):
-            blast = validator._estimate_blast_radius(action, diagnosis)
+        diagnoses: list[dict[str, Any] | None] = [None, {}, {"affected_services": []}]
+        for diagnosis in diagnoses:
+            # None é intencional: diagnóstico ausente (scope desconhecido)
+            blast = validator._estimate_blast_radius(action, cast(dict, diagnosis))
             assert blast.affected_services == 2
             assert blast.scope_unknown is True
-            result = validator.validate(action, diagnosis)
+            result = validator.validate(action, cast(dict, diagnosis))
             assert result.risk_level != RiskLevel.LOW
             assert result.requires_human is True
             assert result.approval_status != ApprovalStatus.AUTO_APPROVED
@@ -473,8 +477,14 @@ class TestPreExecutionValidator:
 
         # Read-only não é penalizado; com diagnóstico, estimativa inalterada.
         ro = _make_mitigation_action(command="kubectl get pods -n prod")
-        assert validator._estimate_blast_radius(ro, None).scope_unknown is False
-        assert validator._estimate_blast_radius(ro, None).affected_services == 1
+        assert (
+            validator._estimate_blast_radius(ro, cast(dict, None)).scope_unknown
+            is False
+        )
+        assert (
+            validator._estimate_blast_radius(ro, cast(dict, None)).affected_services
+            == 1
+        )
         piped = _make_mitigation_action(command="kubectl get pods; rm x")
         assert validator._estimate_blast_radius(piped, {}).scope_unknown is True
         known = validator._estimate_blast_radius(action, {"affected_services": ["x"]})
@@ -1186,7 +1196,7 @@ class TestC3EdgeCases:
         from safety.version_validator import VersionValidator
 
         vv = VersionValidator()
-        assert vv.validate_remediation(None, "") is not None
+        assert vv.validate_remediation(cast(str, None), "") is not None
         assert (
             vv.validate_mitigation_action(_make_mitigation_action(command=None))
             is not None

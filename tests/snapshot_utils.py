@@ -15,6 +15,7 @@ from datetime import datetime
 from difflib import unified_diff
 from enum import Enum
 from pathlib import Path
+from typing import Any
 
 SNAPSHOT_DIR = Path(__file__).parent / "snapshots"
 TIMESTAMP_PLACEHOLDER = "NORMALIZED_TIMESTAMP"
@@ -93,9 +94,10 @@ def normalize_for_snapshot(
 
     # Set/frozenset → sorted list para ordenação determinística
     if isinstance(data, (set, frozenset)):
-        return sorted(
+        normalized_set: list[Any] = [
             normalize_for_snapshot(item, _trace_counter=_trace_counter) for item in data
-        )
+        ]
+        return sorted(normalized_set)
 
     # datetime → placeholder fixo
     if isinstance(data, datetime):

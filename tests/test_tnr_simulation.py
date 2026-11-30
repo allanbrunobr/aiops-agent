@@ -20,7 +20,7 @@ from types import SimpleNamespace
 import pytest
 
 from domain.incident import MitigationAction
-from safety.tnr import HealthSnapshot, TNRResult, TNRSafetyGuard
+from safety.tnr import HealthSnapshot, TNRReport, TNRResult, TNRSafetyGuard
 
 
 def _make_report(error_rate: float = 45.0, latency: float = 4500.0):
@@ -55,6 +55,7 @@ def test_pre_snapshot_derived_from_report():
         mitigation, TNRSafetyGuard(), report
     )
 
+    assert tnr_report.pre_snapshot is not None
     assert tnr_report.pre_snapshot.error_rate == pytest.approx(45.0)
     assert tnr_report.pre_snapshot.latency_p99_ms == pytest.approx(4500.0)
     assert tnr_report.verification_mode == "simulated"
@@ -76,6 +77,8 @@ def test_destructive_action_simulates_regression():
 
     assert tnr_report.result == TNRResult.REGRESSION
     assert tnr_report.health_delta < -5.0
+    assert tnr_report.pre_snapshot is not None
+    assert tnr_report.post_snapshot is not None
     assert tnr_report.post_snapshot.health_score < tnr_report.pre_snapshot.health_score
 
 
@@ -104,7 +107,7 @@ def test_safety_orchestrator_tnr_snapshots_not_identical():
     result = SafetyOrchestrator().validate(action, diagnosis={})
 
     tnr_detail = result.layer_details["tnr"]
-    assert not isinstance(tnr_detail, dict), "camada TNR skipou/falhou"
+    assert isinstance(tnr_detail, TNRReport), "camada TNR skipou/falhou"
     assert tnr_detail.pre_snapshot != tnr_detail.post_snapshot
     assert tnr_detail.verification_mode == "simulated"
 
@@ -119,7 +122,7 @@ def test_safety_orchestrator_destructive_action_blocked_by_tnr():
     result = SafetyOrchestrator().validate(action, diagnosis={})
 
     tnr_detail = result.layer_details["tnr"]
-    assert not isinstance(tnr_detail, dict)
+    assert isinstance(tnr_detail, TNRReport)
     assert tnr_detail.result == TNRResult.REGRESSION
     assert "tnr" in result.blocked_by
     assert result.approved is False

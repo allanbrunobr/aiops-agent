@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 import json
 from datetime import datetime, timezone
+from typing import Any
 
 import pytest
 
@@ -21,7 +22,7 @@ pytestmark = pytest.mark.unit
 
 def _make_alert(**overrides) -> NormalizedAlert:
     """Helper para criar NormalizedAlert de teste."""
-    defaults = {
+    defaults: dict[str, Any] = {
         "source": "pagerduty",
         "source_id": "PD-12345",
         "correlation_id": "inc-20260308-a7f3b2c1",
@@ -40,7 +41,7 @@ def _make_alert(**overrides) -> NormalizedAlert:
 def _make_state(**overrides) -> IncidentState:
     """Helper para criar IncidentState de teste."""
     alert = _make_alert()
-    defaults = {
+    defaults: dict[str, Any] = {
         "incident_id": "inc-20260308-a7f3b2c1",
         "correlation_id": alert.correlation_id,
         "alert": alert,
@@ -194,7 +195,9 @@ class TestInMemoryStore:
         state2 = _make_state(state="DIAGNOSING")
         store.save("inc-001", state1)
         store.save("inc-001", state2)
-        assert store.get("inc-001").state == "DIAGNOSING"
+        loaded = store.get("inc-001")
+        assert loaded is not None
+        assert loaded.state == "DIAGNOSING"
 
 
 class TestEnvCredentialProvider:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 import time
 from datetime import datetime, timezone
+from typing import Any
 
 import pytest
 
@@ -53,7 +54,7 @@ def _make_alert() -> NormalizedAlert:
 def _make_state(**overrides) -> IncidentState:
     """Helper para criar IncidentState de teste."""
     alert = _make_alert()
-    defaults = {
+    defaults: dict[str, Any] = {
         "incident_id": "inc-20260308-a7f3b2c1",
         "correlation_id": alert.correlation_id,
         "alert": alert,
@@ -122,6 +123,7 @@ class TestEngineExecution:
         )
 
         result = engine.run(pipeline, state)
+        assert result.diagnosis is not None
         assert result.diagnosis["root_cause"] == "pool exhaustion"
 
     def test_persists_final_state(self):
@@ -216,6 +218,7 @@ class TestAgenticFallback:
         )
 
         result = engine.run(pipeline, state)
+        assert result.diagnosis is not None
         assert result.diagnosis["root_cause"] == "heuristic"
 
     def test_fallback_failure_aborts(self):
@@ -276,6 +279,7 @@ class TestNoLLMMode:
         )
 
         result = engine.run(pipeline, state)
+        assert result.diagnosis is not None
         assert result.diagnosis["root_cause"] == "heuristic_nollm"
         assert llm_called == []  # LLM nao deve ter sido chamado
 

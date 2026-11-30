@@ -9,6 +9,7 @@ nenhum valor do usuário aparece no texto SQL.
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -19,7 +20,7 @@ from tools.databricks_connector import (
     DatabricksTraceSource,
 )
 
-_CREDS = {
+_CREDS: dict[str, Any] = {
     "host": "https://test.databricks.com",
     "token": "dapi_test_token",
     "warehouse_id": "test_warehouse_123",

@@ -13,6 +13,7 @@ from __future__ import annotations
 import io
 from contextlib import redirect_stdout
 from datetime import datetime, timedelta
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -23,7 +24,11 @@ from tools.databricks_connector import (
     DatabricksTraceSource,
 )
 
-FAKE = {"host": "https://example.invalid", "token": "placeholder", "warehouse_id": "w"}
+FAKE: dict[str, Any] = {
+    "host": "https://example.invalid",
+    "token": "placeholder",
+    "warehouse_id": "w",
+}
 
 
 def _capture(source):
@@ -38,10 +43,14 @@ def _capture(source):
         params.append(dict(parameters or []))
         return []
 
-    return sqls, params, patch.object(
-        type(source),
-        "_execute_query",
-        lambda self, sql, parameters=None: execute(sql, parameters),
+    return (
+        sqls,
+        params,
+        patch.object(
+            type(source),
+            "_execute_query",
+            lambda self, sql, parameters=None: execute(sql, parameters),
+        ),
     )
 
 

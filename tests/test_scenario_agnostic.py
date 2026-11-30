@@ -155,6 +155,8 @@ class TestPostmortemAcrossScenarios:
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             path, _ = step_postmortem(bundle["result"], bundle["incident"])
 
+        assert path is not None
+
         assert path.exists(), f"Postmortem não gerado para '{bundle['scenario_name']}'"
         assert path.stat().st_size > 0, (
             f"Postmortem vazio para '{bundle['scenario_name']}'"
@@ -175,6 +177,8 @@ class TestPostmortemAcrossScenarios:
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             path, _ = step_postmortem(bundle["result"], bundle["incident"])
 
+        assert path is not None
+
         text = path.read_text(encoding="utf-8")
         path.unlink(missing_ok=True)
 
@@ -190,6 +194,8 @@ class TestPostmortemAcrossScenarios:
         bundle = scenario_pipeline_bundle
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             path, _ = step_postmortem(bundle["result"], bundle["incident"])
+
+        assert path is not None
 
         text = path.read_text(encoding="utf-8")
         path.unlink(missing_ok=True)
@@ -208,6 +214,8 @@ class TestPostmortemAcrossScenarios:
         diagnosis = bundle["result"]["stages"]["diagnosis"]
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             path, _ = step_postmortem(bundle["result"], bundle["incident"])
+
+        assert path is not None
 
         text = path.read_text(encoding="utf-8")
         path.unlink(missing_ok=True)
@@ -230,6 +238,8 @@ class TestPostmortemAcrossScenarios:
 
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             path, _ = step_postmortem(bundle["result"], bundle["incident"])
+
+        assert path is not None
 
         text = path.read_text(encoding="utf-8")
         path.unlink(missing_ok=True)
