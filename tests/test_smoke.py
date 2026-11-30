@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import io
 import random
+import subprocess
 import sys
 from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
 
 import pytest
 
@@ -269,10 +271,28 @@ class TestMLIsolation:
     """Verifica que módulos ML pesados não são importados durante testes."""
 
     def test_no_ml_imports_on_collection(self):
-        """torch, faiss e sentence_transformers não estão em sys.modules."""
-        ml_modules = ["torch", "sentence_transformers", "faiss"]
-        loaded = [m for m in ml_modules if m in sys.modules]
-        assert loaded == [], (
-            f"Módulos ML importados indevidamente: {loaded}. "
-            f"Testes devem rodar sem carregar dependências pesadas de ML."
+        """A coleção de tests/ não importa torch/faiss/sentence_transformers.
+
+        Roda num interpretador FRESCO: checar sys.modules in-process dependeria
+        da ordem da suíte (outros testes importam ML legitimamente quando
+        instalado, ex.: job Rust do CI).
+        """
+        script = (
+            "import sys, pytest\n"
+            "rc = pytest.main(['--collect-only', '-q', '-p', 'no:cacheprovider', 'tests/'])\n"
+            "bad = [m for m in ('torch', 'sentence_transformers', 'faiss') if m in sys.modules]\n"
+            "print('ML_LOADED=' + ','.join(bad))\n"
+            "sys.exit(1 if (bad or rc != 0) else 0)\n"
+        )
+        repo_root = Path(__file__).resolve().parent.parent
+        proc = subprocess.run(
+            [sys.executable, "-c", script],
+            cwd=repo_root,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        assert proc.returncode == 0, (
+            "Coleção de testes importou ML pesado (ou falhou ao coletar).\n"
+            f"stdout (cauda):\n{proc.stdout[-2000:]}\nstderr (cauda):\n{proc.stderr[-2000:]}"
         )

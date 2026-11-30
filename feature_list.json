@@ -11,6 +11,6 @@
       "unit 2206 + mypy tests + ruff format/check",
       "commit fix(ci); passes=true"
     ],
-    "passes": false
+    "passes": true
   }
 ]
