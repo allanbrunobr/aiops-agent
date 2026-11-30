@@ -2,33 +2,15 @@
   {
     "number": 1,
     "category": "functional",
-    "title": "B: relabel honesto da circularidade (docs)",
-    "description": "SPEC docs/observed-validation-agent-prompt.md tarefa B. Seção 'Independência/circularidade' em docs/vigia-barato-backtest.md (backtest replaya MESMO gerador data/hpa_saturation_scenario→regressão não validação independente; aponta AL1). Docstrings scripts/backtest_continuous.py+backtest_predictive.py 'Validação SINTÉTICA gerador-vs-preditor'. ZERO comportamento/números/goldens/snapshots.",
+    "title": "DOC: README reflete features FB1/ST1/EG1/AL1 + AWAITING_APPROVAL",
+    "description": "documentation-only; spec .long-run/doc-task.txt; não tocar código/testes",
     "dependencies": "none",
     "steps": [
-      "seção circularidade docs",
-      "docstrings scripts",
-      "unit 2206+snapshot 17 idênticos+mypy total Success+ruff",
-      "commit 'docs(obs): B relabel circularidade sintética'",
-      "passes=true"
+      "Ler README+docs features",
+      "Adicionar seções FB1/ST1/EG1/AL1/AWAITING_APPROVAL honestas",
+      "unit 2206+snapshot 17+ruff verdes; grep features>0",
+      "commit docs; passes=true"
     ],
-    "passes": true
-  },
-  {
-    "number": 2,
-    "category": "functional",
-    "title": "AL1: carga real OBSERVADA (dado independente) + replay",
-    "description": "SPEC docs/observed-validation-agent-prompt.md tarefa AL1. scripts/observed_workload.py stdlib-only SEM psutil: subprocesso leaker memória limitada cap 150-250MB duração 60-90s; amostra RSS REAL via ps -o rss= -p pid (KB) intervalo 1s; CSV timestamp,service,metric_name,value compatível CsvMetricsSource; tmp_path nunca output/; try/finally kill/wait. Replay CsvMetricsSource+ContinuousMonitor detecta subida REAL slope>0/risco/escalada lead time. tests/test_observed_workload.py @slow assere detecção tolerância ruído RSS. docs seção 'Checagem independente (carga observada)'.",
-    "dependencies": "none",
-    "steps": [
-      "scripts/observed_workload.py leaker+ps RSS+CSV",
-      "replay ContinuousMonitor detecta",
-      "tests/test_observed_workload.py slow verde",
-      "docs seção",
-      "unit 2206+snapshot 17+mypy total Success+ruff",
-      "commit 'feat(obs): AL1 carga observada real + replay'",
-      "passes=true"
-    ],
-    "passes": true
+    "passes": false
   }
 ]
