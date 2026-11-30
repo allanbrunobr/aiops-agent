@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -307,7 +308,8 @@ class TestObserverRegistration:
             async def on_event(self, event: LifecycleEvent) -> None:
                 events_received.append(event.event_type)
 
-        engine = BlueprintEngine()
+        # API inexistente (teste skipado): Any evita attr-defined em add_observer/add_node/run.
+        engine: Any = BlueprintEngine()
         engine.add_observer(TestObserver())
 
         await engine.run({"correlation_id": "test-123"})
@@ -677,7 +679,11 @@ class TestBlueprintEngineObserver:
 
     @pytest.mark.asyncio
     async def test_observer_failure_does_not_abort_pipeline(self):
-        from blueprint.engine import BlueprintEngine, BlueprintNode
+        # BlueprintNode não existe (teste skipado: 'Implementar ou apagar').
+        from blueprint.engine import (  # type: ignore[attr-defined]
+            BlueprintEngine,
+            BlueprintNode,
+        )
 
         class FailingObserver:
             async def on_event(self, event: LifecycleEvent) -> None:
@@ -687,7 +693,8 @@ class TestBlueprintEngineObserver:
             async def execute(self, state: dict) -> dict:
                 return {**state, "processed": True}
 
-        engine = BlueprintEngine()
+        # API inexistente (teste skipado): Any evita attr-defined em add_observer/add_node/run.
+        engine: Any = BlueprintEngine()
         engine.add_observer(FailingObserver())
         engine.add_node(SimpleNode("test_node"))
 
@@ -697,7 +704,11 @@ class TestBlueprintEngineObserver:
 
     @pytest.mark.asyncio
     async def test_node_events_emitted_in_order(self):
-        from blueprint.engine import BlueprintEngine, BlueprintNode
+        # BlueprintNode não existe (teste skipado: 'Implementar ou apagar').
+        from blueprint.engine import (  # type: ignore[attr-defined]
+            BlueprintEngine,
+            BlueprintNode,
+        )
 
         received = []
 
@@ -713,7 +724,8 @@ class TestBlueprintEngineObserver:
             async def execute(self, state: dict) -> dict:
                 return state
 
-        engine = BlueprintEngine()
+        # API inexistente (teste skipado): Any evita attr-defined em add_observer/add_node/run.
+        engine: Any = BlueprintEngine()
         engine.add_observer(RecordingObserver())
         engine.add_node(NodeA("node_a"))
         engine.add_node(NodeB("node_b"))
@@ -728,7 +740,11 @@ class TestBlueprintEngineObserver:
 
     @pytest.mark.asyncio
     async def test_node_failure_emits_node_failed_event(self):
-        from blueprint.engine import BlueprintEngine, BlueprintNode
+        # BlueprintNode não existe (teste skipado: 'Implementar ou apagar').
+        from blueprint.engine import (  # type: ignore[attr-defined]
+            BlueprintEngine,
+            BlueprintNode,
+        )
 
         failed_events = []
 
@@ -741,7 +757,8 @@ class TestBlueprintEngineObserver:
             async def execute(self, state: dict) -> dict:
                 raise ValueError("Node execution failed")
 
-        engine = BlueprintEngine()
+        # API inexistente (teste skipado): Any evita attr-defined em add_observer/add_node/run.
+        engine: Any = BlueprintEngine()
         engine.add_observer(RecordingObserver())
         engine.add_node(FailingNode("bad_node"))
 
@@ -766,7 +783,8 @@ class TestBlueprintEngineObserver:
             async def on_event(self, event: LifecycleEvent) -> None:
                 received_b.append(event.event_type)
 
-        engine = BlueprintEngine()
+        # API inexistente (teste skipado): Any evita attr-defined em add_observer/add_node/run.
+        engine: Any = BlueprintEngine()
         engine.add_observer(ObserverA())
         engine.add_observer(ObserverB())
 

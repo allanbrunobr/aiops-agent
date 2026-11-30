@@ -71,6 +71,10 @@ class TestGenerateRsaKeypair:
     @pytest.mark.unit
     def test_pair_is_consistent(self, private_pem: str, public_pem: str) -> None:
         """Verifica que a chave privada e pública formam um par consistente."""
+        from cryptography.hazmat.primitives.asymmetric.rsa import (
+            RSAPrivateKey,
+            RSAPublicKey,
+        )
         from cryptography.hazmat.primitives.serialization import (
             load_pem_private_key,
             load_pem_public_key,
@@ -78,7 +82,9 @@ class TestGenerateRsaKeypair:
 
         priv = load_pem_private_key(private_pem.encode(), password=None)
         pub = load_pem_public_key(public_pem.encode())
-        assert priv.public_key().public_numbers() == pub.public_numbers()  # type: ignore[attr-defined]
+        assert isinstance(priv, RSAPrivateKey)
+        assert isinstance(pub, RSAPublicKey)
+        assert priv.public_key().public_numbers() == pub.public_numbers()
 
     @pytest.mark.unit
     def test_keys_are_different_each_call(self) -> None:
@@ -132,6 +138,7 @@ class TestPublicKeyToJwk:
     @pytest.mark.unit
     def test_jwk_roundtrip_with_pyjwt(self, jwk_dict: dict, private_pem: str) -> None:
         """Token RS256 emitido com private PEM deve ser validado via JWK."""
+        from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
         from jwt.algorithms import RSAAlgorithm
 
         token = pyjwt.encode(
@@ -140,6 +147,7 @@ class TestPublicKeyToJwk:
             algorithm="RS256",
         )
         public_key = RSAAlgorithm.from_jwk(jwk_dict)
+        assert isinstance(public_key, RSAPublicKey)
         payload = pyjwt.decode(token, public_key, algorithms=["RS256"])
         assert payload["sub"] == "test-agent"
 
@@ -219,14 +227,16 @@ class TestJwksEndpoint:
 
     @pytest.mark.unit
     def test_returns_empty_keys_without_rsa(self) -> None:
-        from config.loader import AppConfig
+        from config.loader import AppConfig, McpConfig
         from interfaces.http.app import create_app
 
         config = AppConfig(
-            mcp={
-                "enabled": False,
-                "oauth": {"jwt_secret": "test-secret-abc123-padding-32bx!"},
-            },
+            mcp=McpConfig.model_validate(
+                {
+                    "enabled": False,
+                    "oauth": {"jwt_secret": "test-secret-abc123-padding-32bx!"},
+                }
+            ),
         )
         app = create_app(config=config)
         with TestClient(app) as client:
@@ -245,19 +255,21 @@ class TestJwksEndpoint:
         priv_path.write_text(private_pem)
         pub_path.write_text(public_pem)
 
-        from config.loader import AppConfig
+        from config.loader import AppConfig, McpConfig
         from interfaces.http.app import create_app
 
         config = AppConfig(
-            mcp={
-                "enabled": False,
-                "oauth": {
-                    "jwt_secret": "test-secret-for-jwks",
-                    "private_key_path": str(priv_path),
-                    "public_key_path": str(pub_path),
-                    "kid": "endpoint-test-key",
-                },
-            },
+            mcp=McpConfig.model_validate(
+                {
+                    "enabled": False,
+                    "oauth": {
+                        "jwt_secret": "test-secret-for-jwks",
+                        "private_key_path": str(priv_path),
+                        "public_key_path": str(pub_path),
+                        "kid": "endpoint-test-key",
+                    },
+                }
+            ),
         )
         app = create_app(config=config)
         with TestClient(app) as client:
@@ -278,14 +290,16 @@ class TestDiscoveryWithJwksUri:
 
     @pytest.mark.unit
     def test_discovery_without_rsa_has_no_jwks_uri(self) -> None:
-        from config.loader import AppConfig
+        from config.loader import AppConfig, McpConfig
         from interfaces.http.app import create_app
 
         config = AppConfig(
-            mcp={
-                "enabled": False,
-                "oauth": {"jwt_secret": "no-rsa-secret-padding-to-32bytes"},
-            },
+            mcp=McpConfig.model_validate(
+                {
+                    "enabled": False,
+                    "oauth": {"jwt_secret": "no-rsa-secret-padding-to-32bytes"},
+                }
+            ),
         )
         app = create_app(config=config)
         with TestClient(app) as client:
@@ -303,19 +317,21 @@ class TestDiscoveryWithJwksUri:
         priv_path.write_text(private_pem)
         pub_path.write_text(public_pem)
 
-        from config.loader import AppConfig
+        from config.loader import AppConfig, McpConfig
         from interfaces.http.app import create_app
 
         config = AppConfig(
-            mcp={
-                "enabled": False,
-                "oauth": {
-                    "jwt_secret": "rsa-test-secret",
-                    "private_key_path": str(priv_path),
-                    "public_key_path": str(pub_path),
-                    "kid": "discovery-test-key",
-                },
-            },
+            mcp=McpConfig.model_validate(
+                {
+                    "enabled": False,
+                    "oauth": {
+                        "jwt_secret": "rsa-test-secret",
+                        "private_key_path": str(priv_path),
+                        "public_key_path": str(pub_path),
+                        "kid": "discovery-test-key",
+                    },
+                }
+            ),
         )
         app = create_app(config=config)
         with TestClient(app) as client:

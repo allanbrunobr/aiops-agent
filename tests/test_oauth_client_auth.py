@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+from typing import Any
 
 import pytest
 from fastapi import FastAPI
@@ -34,7 +35,7 @@ def _sha256(value: str) -> str:
 
 def _app(**configure_overrides) -> TestClient:
     app = FastAPI()
-    kwargs = dict(
+    kwargs: dict[str, Any] = dict(
         jwt_secret=HMAC_KEY,
         allowed_clients=[
             {
@@ -124,23 +125,25 @@ class TestDiscoveryAndSigningMode:
 @pytest.mark.unit
 class TestConfigWiring:
     def test_create_app_passes_secret_hash_to_auth_server(self):
-        from config.loader import AppConfig
+        from config.loader import AppConfig, McpConfig
         from interfaces.http.app import create_app
 
         config = AppConfig(
-            mcp={
-                "enabled": False,
-                "oauth": {
-                    "jwt_secret": HMAC_KEY,
-                    "allowed_clients": [
-                        {
-                            "id": "sre-orchestrator",
-                            "scopes": ["aiops:search"],
-                            "secret_sha256": _sha256(CLIENT_SECRET),
-                        }
-                    ],
-                },
-            }
+            mcp=McpConfig.model_validate(
+                {
+                    "enabled": False,
+                    "oauth": {
+                        "jwt_secret": HMAC_KEY,
+                        "allowed_clients": [
+                            {
+                                "id": "sre-orchestrator",
+                                "scopes": ["aiops:search"],
+                                "secret_sha256": _sha256(CLIENT_SECRET),
+                            }
+                        ],
+                    },
+                }
+            )
         )
         with TestClient(create_app(config=config)) as client:
             ok = client.post(

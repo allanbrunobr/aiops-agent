@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+from types import TracebackType
+from typing import Any
 
 import httpx
 import pytest
@@ -182,8 +184,13 @@ def _make_asgi_client_class(transport: httpx.ASGITransport, base_url: str) -> ty
         async def __aenter__(self) -> httpx.AsyncClient:
             return await self._inner.__aenter__()
 
-        async def __aexit__(self, *args: object) -> None:
-            await self._inner.__aexit__(*args)
+        async def __aexit__(
+            self,
+            exc_type: type[BaseException] | None,
+            exc: BaseException | None,
+            tb: TracebackType | None,
+        ) -> None:
+            await self._inner.__aexit__(exc_type, exc, tb)
 
     return _ASGIAsyncClient
 
@@ -244,7 +251,8 @@ class TestA2ATaskDispatch:
     def client(self):
         self._client = TestClient(_make_a2a_app())
 
-    def _send_task(self, skill_id: str, data: dict, task_id: str = "task-001") -> dict:
+    # Any: o Response do TestClient é de httpx2 ou httpx conforme o starlette instalado.
+    def _send_task(self, skill_id: str, data: dict, task_id: str = "task-001") -> Any:
         return self._client.post(
             "/a2a/tasks",
             headers=_bearer(),
