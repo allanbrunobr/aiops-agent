@@ -1,66 +1,27 @@
 [
   {
-    "number": 1,
-    "category": "functional",
-    "title": "HY1: higiene mypy tests auth/notifications/a2a",
-    "description": "SPEC AUTORITATIVA: leia docs/mypy-tests-hygiene-agent-prompt.md (batch HY1) + claude-progress.txt. Zere erros mypy nos arquivos: tests/test_notifications.py tests/test_jwks_endpoint.py tests/test_oauth_client_auth.py tests/test_a2a_simulation.py. ZERO mudança de comportamento; guards None p/ Optional[Path].read_text; construir dataclass real onde teste passa dict; sem Any/ignore genérico; não regen snapshots.",
-    "dependencies": "none",
-    "steps": [
-      "Leia docs/mypy-tests-hygiene-agent-prompt.md batch HY1 + claude-progress.txt + pyproject.toml [tool.mypy]",
-      "Rode .venv/bin/mypy nos arquivos do batch; corrija com anotações/guards/cast reais",
-      ".venv/bin/python -m pytest tests -m unit -q → 2169 passed 0 failed",
-      ".venv/bin/python -m pytest tests -m snapshot -q → 17 passed inalterados",
-      ".venv/bin/mypy <arquivos batch> → Success; .venv/bin/ruff check . → clean",
-      "commit 'chore(higiene): mypy limpo em tests auth/notifications/a2a (HY1)'; setar passes=true só se mypy Success+unit/snapshot verdes"
-    ],
+    "id": "HY1",
+    "title": "higiene mypy tests auth/notifications/a2a",
     "passes": true
   },
   {
-    "number": 2,
-    "category": "functional",
-    "title": "HY2: higiene mypy tests RAG/skills/reranker",
-    "description": "SPEC AUTORITATIVA: leia docs/mypy-tests-hygiene-agent-prompt.md (batch HY2) + claude-progress.txt. Zere erros mypy nos arquivos: tests/test_reranker_integration.py tests/test_reranker.py tests/test_rag_deep_integration.py tests/test_cot_retriever.py tests/test_federated_skill_invocation.py tests/test_skill_score_learning.py tests/test_v1_memory_skills.py. ZERO mudança de comportamento; guards None p/ Optional[Path].read_text; construir dataclass real onde teste passa dict; sem Any/ignore genérico; não regen snapshots.",
-    "dependencies": "1",
-    "steps": [
-      "Leia docs/mypy-tests-hygiene-agent-prompt.md batch HY2 + claude-progress.txt + pyproject.toml [tool.mypy]",
-      "Rode .venv/bin/mypy nos arquivos do batch; corrija com anotações/guards/cast reais",
-      ".venv/bin/python -m pytest tests -m unit -q → 2169 passed 0 failed",
-      ".venv/bin/python -m pytest tests -m snapshot -q → 17 passed inalterados",
-      ".venv/bin/mypy <arquivos batch> → Success; .venv/bin/ruff check . → clean",
-      "commit 'chore(higiene): mypy limpo em tests RAG/skills/reranker (HY2)'; setar passes=true só se mypy Success+unit/snapshot verdes"
-    ],
+    "id": "HY2",
+    "title": "higiene mypy tests RAG/skills/reranker",
     "passes": true
   },
   {
-    "number": 3,
-    "category": "functional",
-    "title": "HY3: higiene mypy tests core/engine/safety/databricks",
-    "description": "SPEC AUTORITATIVA: leia docs/mypy-tests-hygiene-agent-prompt.md (batch HY3) + claude-progress.txt. Zere erros mypy nos arquivos: tests/test_core.py tests/test_engine.py tests/test_safety.py tests/test_tnr_simulation.py tests/test_scenario_agnostic.py tests/test_cli_safety_decision.py tests/test_databricks_parameterized.py tests/test_databricks_connector.py tests/test_databricks_live_queries.py. ZERO mudança de comportamento; guards None p/ Optional[Path].read_text; construir dataclass real onde teste passa dict; sem Any/ignore genérico; não regen snapshots.",
-    "dependencies": "2",
-    "steps": [
-      "Leia docs/mypy-tests-hygiene-agent-prompt.md batch HY3 + claude-progress.txt + pyproject.toml [tool.mypy]",
-      "Rode .venv/bin/mypy nos arquivos do batch; corrija com anotações/guards/cast reais",
-      ".venv/bin/python -m pytest tests -m unit -q → 2169 passed 0 failed",
-      ".venv/bin/python -m pytest tests -m snapshot -q → 17 passed inalterados",
-      ".venv/bin/mypy <arquivos batch> → Success; .venv/bin/ruff check . → clean",
-      "commit 'chore(higiene): mypy limpo em tests core/engine/safety/databricks (HY3)'; setar passes=true só se mypy Success+unit/snapshot verdes"
-    ],
+    "id": "HY3",
+    "title": "higiene mypy tests core/engine/safety/databricks",
     "passes": true
   },
   {
-    "number": 4,
-    "category": "functional",
-    "title": "HY4: higiene mypy tests restante tests + scripts",
-    "description": "SPEC AUTORITATIVA: leia docs/mypy-tests-hygiene-agent-prompt.md (batch HY4) + claude-progress.txt. Zere erros mypy nos arquivos: restante dos tests (~50 arquivos incl test_llm_model_config.py test_v1_cache_summary.py test_output_dir.py test_search_incidents.py tests/rust tests/webhook_ingest) + scripts/backtest_continuous.py. ZERO mudança de comportamento; guards None p/ Optional[Path].read_text; construir dataclass real onde teste passa dict; sem Any/ignore genérico; não regen snapshots.",
-    "dependencies": "3",
-    "steps": [
-      "Leia docs/mypy-tests-hygiene-agent-prompt.md batch HY4 + claude-progress.txt + pyproject.toml [tool.mypy]",
-      "Rode .venv/bin/mypy nos arquivos do batch; corrija com anotações/guards/cast reais",
-      ".venv/bin/python -m pytest tests -m unit -q → 2169 passed 0 failed",
-      ".venv/bin/python -m pytest tests -m snapshot -q → 17 passed inalterados",
-      ".venv/bin/mypy <arquivos batch> → Success; .venv/bin/ruff check . → clean",
-      "commit 'chore(higiene): mypy limpo em tests restante tests + scripts (HY4)'; setar passes=true só se mypy Success+unit/snapshot verdes"
-    ],
+    "id": "HY4a",
+    "title": "higiene mypy tests output/search/rust/webhook/orchestrator",
+    "passes": true
+  },
+  {
+    "id": "HY4b",
+    "title": "higiene mypy tests restante + scripts (mypy zero)",
     "passes": true
   }
 ]
