@@ -23,6 +23,7 @@ Uso:
 
 from __future__ import annotations
 
+import argparse
 import os
 import sys
 
@@ -85,6 +86,31 @@ from interfaces.cli.v1_runner import create_incident_state  # noqa: F401
 from interfaces.cli.v1_runner import run_v1 as main_v1
 
 
+def _record_feedback(args: argparse.Namespace) -> int:
+    """Registra a decisão humana sobre uma mitigação e imprime o novo score."""
+    from app.builders import build_memory_db
+
+    db = build_memory_db()
+    feedback_id = db.record_mitigation_feedback(
+        args.feedback_skill,
+        args.feedback_incident,
+        args.feedback_decision,
+        args.reviewer,
+        args.reason,
+    )
+    skill = db.get_skill(args.feedback_skill)
+    if not feedback_id or skill is None:
+        console.print(f"Skill not found: {args.feedback_skill}", markup=False)
+        return EXIT_ERROR
+    console.print(
+        f"Feedback recorded: skill={skill.skill_id} incident={args.feedback_incident}"
+        f" decision={args.feedback_decision} reviewer={args.reviewer}"
+        f" new_score={skill.utility_score:.3f}",
+        markup=False,
+    )
+    return EXIT_SUCCESS
+
+
 def main() -> int:
     """Entry point principal. Retorna exit code baseado no resultado do pipeline.
 
@@ -96,6 +122,10 @@ def main() -> int:
 
     # Validate mutual exclusion rules
     _validate_args(parser, args)
+
+    # Feedback humano numa mitigação: modo próprio, sem rodar o pipeline (FB1)
+    if args.feedback_skill is not None:
+        return _record_feedback(args)
 
     # Load .env e .env.local (loader único — F5-3)
     load_local_env()

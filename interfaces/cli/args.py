@@ -148,6 +148,42 @@ def build_arg_parser() -> argparse.ArgumentParser:
             "HPA tuning"
         ),
     )
+    parser.add_argument(
+        "--feedback-skill",
+        type=str,
+        default=None,
+        metavar="SKILL_ID",
+        help="Record human feedback on a proposed mitigation (skill id); needs "
+        "--feedback-incident and --feedback-decision",
+    )
+    parser.add_argument(
+        "--feedback-incident",
+        type=str,
+        default=None,
+        metavar="INCIDENT_ID",
+        help="Incident the mitigation was proposed for (with --feedback-skill)",
+    )
+    parser.add_argument(
+        "--feedback-decision",
+        choices=["approved", "rejected"],
+        default=None,
+        metavar="DECISION",
+        help="Human decision on the mitigation: approved or rejected",
+    )
+    parser.add_argument(
+        "--reviewer",
+        type=str,
+        default="operator",
+        metavar="NAME",
+        help="Who made the feedback decision (default: operator)",
+    )
+    parser.add_argument(
+        "--reason",
+        type=str,
+        default="",
+        metavar="TEXT",
+        help="Optional free-text reason for the feedback decision",
+    )
     return parser
 
 
@@ -189,6 +225,14 @@ def _validate_args(parser: argparse.ArgumentParser, args: argparse.Namespace) ->
       --data-source databricks + --scenario sao mutuamente exclusivos.
       Dados reais nao possuem cenarios simulados.
     """
+    feedback = (args.feedback_skill, args.feedback_incident, args.feedback_decision)
+    if any(f is not None for f in feedback) and not all(
+        f is not None for f in feedback
+    ):
+        parser.error(
+            "--feedback-skill, --feedback-incident and --feedback-decision "
+            "must be used together"
+        )
     if args.monitor:
         _validate_monitor_args(parser, args)
         return

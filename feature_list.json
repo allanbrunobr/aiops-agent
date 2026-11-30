@@ -14,6 +14,6 @@
       "commit 'feat(aprendizado): FB1'",
       "passes=true"
     ],
-    "passes": false
+    "passes": true
   }
 ]

@@ -41,6 +41,17 @@ class IncidentMemory(Protocol):
         reflection_score: float,
     ) -> None: ...
 
+    def record_mitigation_feedback(
+        self,
+        skill_id: str,
+        incident_id: str,
+        decision: str,
+        reviewer: str,
+        reason: str = "",
+    ) -> str: ...
+
+    def get_mitigation_feedback(self, skill_id: str, limit: int = 10) -> list[dict]: ...
+
     def save_skill_proposal(
         self,
         skill_id: str,

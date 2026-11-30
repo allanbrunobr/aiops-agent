@@ -55,6 +55,8 @@ class IncidentRecord:
         )
 
 
+MITIGATION_DECISIONS: tuple[str, ...] = ("approved", "rejected")
+
 _DDL = """
 CREATE TABLE IF NOT EXISTS incidents (
     incident_id         TEXT PRIMARY KEY,
@@ -172,6 +174,25 @@ CREATE TABLE IF NOT EXISTS skill_proposals (
 """
 
 
+# Decisão humana sobre a mitigação proposta (FB1). É ground-truth de utilidade
+# e alimenta o utility_score via update_skill_score.
+_DDL_MITIGATION_FEEDBACK = """
+CREATE TABLE IF NOT EXISTS mitigation_feedback (
+    feedback_id   TEXT PRIMARY KEY,
+    skill_id      TEXT NOT NULL,
+    incident_id   TEXT NOT NULL,
+    decision      TEXT NOT NULL CHECK (decision IN ('approved', 'rejected')),
+    reviewer      TEXT NOT NULL,
+    reason        TEXT NOT NULL DEFAULT '',
+    timestamp     TEXT NOT NULL,
+    FOREIGN KEY (skill_id) REFERENCES diagnostic_skills(skill_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_feedback_skill
+    ON mitigation_feedback (skill_id, timestamp DESC);
+"""
+
+
 _DDL_SIGNATURES = """
 CREATE TABLE IF NOT EXISTS degradation_signatures (
     incident_id   TEXT PRIMARY KEY,
@@ -204,6 +225,7 @@ class IncidentMemoryDB:
             conn.executescript(_DDL_SKILLS)
             conn.executescript(_DDL_SKILL_OUTCOMES)
             conn.executescript(_DDL_SKILL_PROPOSALS)
+            conn.executescript(_DDL_MITIGATION_FEEDBACK)
 
     def _connect(self) -> sqlite3.Connection:
         """Abre conexão SQLite com suporte a chaves estrangeiras."""
@@ -398,6 +420,56 @@ class IncidentMemoryDB:
                 """,
                 (new_score, 1 if tnr_passed else 0, now, skill_id),
             )
+
+    # ── Feedback humano sobre mitigações (FB1) ──────────────────────────
+
+    def record_mitigation_feedback(
+        self,
+        skill_id: str,
+        incident_id: str,
+        decision: str,
+        reviewer: str,
+        reason: str = "",
+    ) -> str:
+        """Registra a decisão humana (approved|rejected) e realimenta o score.
+
+        Retorna o feedback_id, ou "" se a skill não existe (no-op).
+        ValueError se ``decision`` for inválida.
+        """
+        import datetime
+
+        if decision not in MITIGATION_DECISIONS:
+            raise ValueError(
+                f"decision inválida: {decision!r} (esperado: approved|rejected)"
+            )
+        if self.get_skill(skill_id) is None:
+            return ""
+
+        approved = decision == "approved"
+        feedback_id = uuid.uuid4().hex
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT INTO mitigation_feedback (feedback_id, skill_id, incident_id,"
+                " decision, reviewer, reason, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (feedback_id, skill_id, incident_id, decision, reviewer, reason, now),
+            )
+        self.update_skill_score(
+            skill_id,
+            tnr_passed=approved,
+            reflection_score=1.0 if approved else 0.0,
+        )
+        return feedback_id
+
+    def get_mitigation_feedback(self, skill_id: str, limit: int = 10) -> list[dict]:
+        """Trilha de auditoria do feedback humano de uma skill (mais recente primeiro)."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM mitigation_feedback WHERE skill_id = ?"
+                " ORDER BY timestamp DESC LIMIT ?",
+                (skill_id, limit),
+            ).fetchall()
+        return [dict(r) for r in rows]
 
     # ── Propostas de evolução de skill (revisão humana) ─────────────────
 
