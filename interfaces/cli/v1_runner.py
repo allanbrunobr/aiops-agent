@@ -231,6 +231,17 @@ def _save_outputs(
                     tracker_issue_key=issue_key,
                 )
 
+    if (
+        not issue_key
+        and markdown
+        and not aborted
+        and incident is not None
+        and result is not None
+        and result.get("human_feedback")
+    ):
+        # FB2: o node de postmortem rodou antes da leitura do feedback humano.
+        markdown = render_postmortem_markdown(result, incident, now=datetime.now())
+
     if markdown and fmt in ("markdown", "both"):
         save_postmortem_v1(markdown, output_dir=output_dir)
 

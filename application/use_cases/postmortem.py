@@ -262,6 +262,9 @@ def serialize_result(result: dict[str, Any], incident: Any) -> dict[str, Any]:
     }
     if tracking:
         serialized["tracking"] = tracking
+    # FB2: só aparece com feedback humano registrado (JSON default inalterado).
+    if result.get("human_feedback"):
+        serialized["human_feedback"] = list(result["human_feedback"])
 
     return serialized
 
@@ -351,6 +354,23 @@ def render_postmortem_markdown(
             postmortem += f"- **Command**: `{action.command}`\n"
             postmortem += f"- **Risk Level**: {action.risk_level}\n"
             postmortem += f"- **Rollback**: `{action.rollback_command or 'N/A'}`\n"
+
+    # FB2: decisões humanas sobre a skill (após Mitigation Proposed, antes do
+    # Safety Check). Seção só existe com feedback — template default inalterado.
+    human_feedback = result.get("human_feedback") or []
+    if human_feedback:
+        postmortem += (
+            "\n## Human Feedback\n\n"
+            "Decisões humanas registradas via CLI `--feedback-*` para a skill "
+            "deste incidente (mais recente primeiro).\n\n"
+        )
+        for fb in human_feedback:
+            reason = fb.get("reason") or "(sem justificativa)"
+            postmortem += (
+                f"- **{fb.get('decision')}** por {fb.get('reviewer')} "
+                f"em {fb.get('timestamp')}: {reason} "
+                f"(incidente {fb.get('incident_id')})\n"
+            )
 
     # Safety validation section
     safety_validation = result.get("stages", {}).get("safety_validation", {})

@@ -117,6 +117,11 @@ def state_to_result(state: IncidentState) -> dict[str, Any]:
             if meta.get("_telemetry_dropped")
             else {}
         ),
+        **(
+            {"human_feedback": list(meta["_human_feedback"])}
+            if meta.get("_human_feedback")
+            else {}
+        ),
         "stages": stages,
         "timeline": list(meta.get("_timeline", [])),
         "scenario_name": meta.get("scenario", "unknown"),

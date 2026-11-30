@@ -14,6 +14,6 @@
       "Verificar unit+snapshot+not real_rag+mypy total+ruff",
       "Commit FB2 + passes=true"
     ],
-    "passes": false
+    "passes": true
   }
 ]

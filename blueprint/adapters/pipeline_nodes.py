@@ -529,6 +529,12 @@ def record_run_memory(
         skill = router.route(tags, services)
         summary["skill"] = getattr(skill, "skill_id", None)
 
+        # FB2: decisões humanas sobre esta skill, para o postmortem (via porta).
+        if summary["skill"]:
+            feedback = memory_db.get_mitigation_feedback(summary["skill"], limit=10)
+            if feedback:
+                state.metadata["_human_feedback"] = feedback
+
         outcome = state.metadata.get("_agent_outcome")
         reflection = {"lesson": "no-llm mode", "score": 0.5, "priority_tools": []}
         outcome_reflection = getattr(outcome, "reflection", None)
