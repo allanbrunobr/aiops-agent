@@ -2,17 +2,65 @@
   {
     "number": 1,
     "category": "functional",
-    "title": "AIOPS-99 lote3: mypy interfaces/mcp+cli + gate",
-    "description": "SPEC AUTORITATIVA: docs/mypy-mcp-cli-batch-agent-prompt.md. ESCOPO FECHADO somente interfaces/mcp+interfaces/cli. 4 erros OWN (args.py:240 Any→str|None; mcp/tools.py:259 Any→bool; mcp/tools.py:474 str<int|None narrow). ~100 validation importados FORA (suprimidos \"*\"). Flip override +interfaces.mcp/cli (.*); update ci-local.sh:79+ci.yml:47. Verificação strict own=0+gate estendido Success+unit 2169+snapshot 17 inalterados+ruff+smoke exit3. NÃO ci-local.sh unit/M1.",
+    "title": "HY1: higiene mypy tests auth/notifications/a2a",
+    "description": "SPEC AUTORITATIVA: leia docs/mypy-tests-hygiene-agent-prompt.md (batch HY1) + claude-progress.txt. Zere erros mypy nos arquivos: tests/test_notifications.py tests/test_jwks_endpoint.py tests/test_oauth_client_auth.py tests/test_a2a_simulation.py. ZERO mudança de comportamento; guards None p/ Optional[Path].read_text; construir dataclass real onde teste passa dict; sem Any/ignore genérico; não regen snapshots.",
     "dependencies": "none",
     "steps": [
-      "Leia spec; confirme file:line.",
-      "Corrigir 4 erros own sem mudar comportamento; strict own=0.",
-      "Flip override+update gate cmd; mypy ...interfaces/mcp interfaces/cli Success.",
-      "Verificação LOCAL M5 unit 2169+snapshot inalterados+ruff+smoke exit3.",
-      "Commit AIOPS-99; passes:true só com gate verde; reportar números."
+      "Leia docs/mypy-tests-hygiene-agent-prompt.md batch HY1 + claude-progress.txt + pyproject.toml [tool.mypy]",
+      "Rode .venv/bin/mypy nos arquivos do batch; corrija com anotações/guards/cast reais",
+      ".venv/bin/python -m pytest tests -m unit -q → 2169 passed 0 failed",
+      ".venv/bin/python -m pytest tests -m snapshot -q → 17 passed inalterados",
+      ".venv/bin/mypy <arquivos batch> → Success; .venv/bin/ruff check . → clean",
+      "commit 'chore(higiene): mypy limpo em tests auth/notifications/a2a (HY1)'; setar passes=true só se mypy Success+unit/snapshot verdes"
     ],
-    "passes": true,
-    "jira_key": "AIOPS-99"
+    "passes": false
+  },
+  {
+    "number": 2,
+    "category": "functional",
+    "title": "HY2: higiene mypy tests RAG/skills/reranker",
+    "description": "SPEC AUTORITATIVA: leia docs/mypy-tests-hygiene-agent-prompt.md (batch HY2) + claude-progress.txt. Zere erros mypy nos arquivos: tests/test_reranker_integration.py tests/test_reranker.py tests/test_rag_deep_integration.py tests/test_cot_retriever.py tests/test_federated_skill_invocation.py tests/test_skill_score_learning.py tests/test_v1_memory_skills.py. ZERO mudança de comportamento; guards None p/ Optional[Path].read_text; construir dataclass real onde teste passa dict; sem Any/ignore genérico; não regen snapshots.",
+    "dependencies": "1",
+    "steps": [
+      "Leia docs/mypy-tests-hygiene-agent-prompt.md batch HY2 + claude-progress.txt + pyproject.toml [tool.mypy]",
+      "Rode .venv/bin/mypy nos arquivos do batch; corrija com anotações/guards/cast reais",
+      ".venv/bin/python -m pytest tests -m unit -q → 2169 passed 0 failed",
+      ".venv/bin/python -m pytest tests -m snapshot -q → 17 passed inalterados",
+      ".venv/bin/mypy <arquivos batch> → Success; .venv/bin/ruff check . → clean",
+      "commit 'chore(higiene): mypy limpo em tests RAG/skills/reranker (HY2)'; setar passes=true só se mypy Success+unit/snapshot verdes"
+    ],
+    "passes": false
+  },
+  {
+    "number": 3,
+    "category": "functional",
+    "title": "HY3: higiene mypy tests core/engine/safety/databricks",
+    "description": "SPEC AUTORITATIVA: leia docs/mypy-tests-hygiene-agent-prompt.md (batch HY3) + claude-progress.txt. Zere erros mypy nos arquivos: tests/test_core.py tests/test_engine.py tests/test_safety.py tests/test_tnr_simulation.py tests/test_scenario_agnostic.py tests/test_cli_safety_decision.py tests/test_databricks_parameterized.py tests/test_databricks_connector.py tests/test_databricks_live_queries.py. ZERO mudança de comportamento; guards None p/ Optional[Path].read_text; construir dataclass real onde teste passa dict; sem Any/ignore genérico; não regen snapshots.",
+    "dependencies": "2",
+    "steps": [
+      "Leia docs/mypy-tests-hygiene-agent-prompt.md batch HY3 + claude-progress.txt + pyproject.toml [tool.mypy]",
+      "Rode .venv/bin/mypy nos arquivos do batch; corrija com anotações/guards/cast reais",
+      ".venv/bin/python -m pytest tests -m unit -q → 2169 passed 0 failed",
+      ".venv/bin/python -m pytest tests -m snapshot -q → 17 passed inalterados",
+      ".venv/bin/mypy <arquivos batch> → Success; .venv/bin/ruff check . → clean",
+      "commit 'chore(higiene): mypy limpo em tests core/engine/safety/databricks (HY3)'; setar passes=true só se mypy Success+unit/snapshot verdes"
+    ],
+    "passes": false
+  },
+  {
+    "number": 4,
+    "category": "functional",
+    "title": "HY4: higiene mypy tests restante tests + scripts",
+    "description": "SPEC AUTORITATIVA: leia docs/mypy-tests-hygiene-agent-prompt.md (batch HY4) + claude-progress.txt. Zere erros mypy nos arquivos: restante dos tests (~50 arquivos incl test_llm_model_config.py test_v1_cache_summary.py test_output_dir.py test_search_incidents.py tests/rust tests/webhook_ingest) + scripts/backtest_continuous.py. ZERO mudança de comportamento; guards None p/ Optional[Path].read_text; construir dataclass real onde teste passa dict; sem Any/ignore genérico; não regen snapshots.",
+    "dependencies": "3",
+    "steps": [
+      "Leia docs/mypy-tests-hygiene-agent-prompt.md batch HY4 + claude-progress.txt + pyproject.toml [tool.mypy]",
+      "Rode .venv/bin/mypy nos arquivos do batch; corrija com anotações/guards/cast reais",
+      ".venv/bin/python -m pytest tests -m unit -q → 2169 passed 0 failed",
+      ".venv/bin/python -m pytest tests -m snapshot -q → 17 passed inalterados",
+      ".venv/bin/mypy <arquivos batch> → Success; .venv/bin/ruff check . → clean",
+      "commit 'chore(higiene): mypy limpo em tests restante tests + scripts (HY4)'; setar passes=true só se mypy Success+unit/snapshot verdes"
+    ],
+    "passes": false
   }
 ]
