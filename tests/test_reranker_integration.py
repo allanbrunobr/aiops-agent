@@ -10,6 +10,7 @@ reranker resultam em fallback silencioso para resultados FAISS brutos.
 from __future__ import annotations
 
 import warnings
+from typing import cast
 from unittest.mock import MagicMock, create_autospec, patch
 
 import pytest
@@ -47,7 +48,7 @@ def _strict_encode_mock(return_value):
     return mock
 
 
-def _make_fake_indexer(n_results: int = 5, source: str = "log") -> object:
+def _make_fake_indexer(n_results: int = 5, source: str = "log") -> MagicMock:
     """Cria um indexer falso que simula resultados FAISS sem ML real."""
     chunks = [
         IndexedChunk(
@@ -78,7 +79,7 @@ def _make_fake_indexer(n_results: int = 5, source: str = "log") -> object:
     return indexer
 
 
-def _make_fake_reranker(return_results: list | None = None) -> object:
+def _make_fake_reranker(return_results: list | None = None) -> MagicMock:
     """Cria um reranker falso que retorna resultados pré-definidos."""
     mock_reranker = MagicMock()
     if return_results is not None:
@@ -306,12 +307,15 @@ class TestRetrieverRerankerIntegration:
         )
 
         # Simula resultados FAISS (score bruto baixo para payment-svc intencional)
-        results = [
+        results: list[object] = [
             SearchResult(chunk=chunk_low, score=0.8),  # FAISS diz low é melhor
             SearchResult(chunk=chunk_high, score=0.6),  # mas reranker deve inverter
         ]
 
-        reranked = reranker.rerank(results, query="payment error", top_k=10)
+        reranked = cast(
+            "list[SearchResult]",
+            reranker.rerank(results, query="payment error", top_k=10),
+        )
 
         assert len(reranked) == 2
         # Após reranking, payment-svc deve estar no topo

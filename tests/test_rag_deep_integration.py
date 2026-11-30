@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import datetime
 import json
+from typing import cast
 from unittest.mock import MagicMock
 
 import numpy as np
@@ -25,6 +26,7 @@ from rag.knowledge_store import KnowledgeStore
 from rag.models import KnowledgePattern, KnowledgeSearchResult
 from rag.query_expansion import QueryExpander
 from rag.reranker import DomainReranker, RankSignals
+from rag.retriever import SearchResult
 
 # ── Helpers e Fakes ──────────────────────────────────────────────────────────
 
@@ -617,7 +619,9 @@ class TestEnrichmentNodePipeline:
             ),
         ]
         retriever = _MockKnowledgeRetriever(results=results)
-        node = RAGEnrichmentNode(knowledge_retriever=retriever, top_k=3)
+        node = RAGEnrichmentNode(
+            knowledge_retriever=cast(KnowledgeRetriever, retriever), top_k=3
+        )
 
         context = {
             "symptoms": ["Connection timeout"],
@@ -633,7 +637,9 @@ class TestEnrichmentNodePipeline:
     def test_enrichment_no_results(self):
         """EnrichmentNode retorna rag_enrichment vazio quando sem resultados."""
         retriever = _MockKnowledgeRetriever(results=[])
-        node = RAGEnrichmentNode(knowledge_retriever=retriever)
+        node = RAGEnrichmentNode(
+            knowledge_retriever=cast(KnowledgeRetriever, retriever)
+        )
 
         context = {
             "symptoms": ["Unknown symptom"],
@@ -648,7 +654,9 @@ class TestEnrichmentNodePipeline:
     def test_enrichment_exception_fallback(self):
         """EnrichmentNode trata excecao do retriever graciosamente."""
         retriever = _MockKnowledgeRetriever(raises=RuntimeError("FAISS corrupted"))
-        node = RAGEnrichmentNode(knowledge_retriever=retriever)
+        node = RAGEnrichmentNode(
+            knowledge_retriever=cast(KnowledgeRetriever, retriever)
+        )
 
         context = {
             "symptoms": ["error"],
@@ -664,7 +672,9 @@ class TestEnrichmentNodePipeline:
     def test_enrichment_builds_query_from_context(self):
         """EnrichmentNode constroi query a partir de symptoms, services e error_summary."""
         retriever = _MockKnowledgeRetriever(results=[])
-        node = RAGEnrichmentNode(knowledge_retriever=retriever)
+        node = RAGEnrichmentNode(
+            knowledge_retriever=cast(KnowledgeRetriever, retriever)
+        )
 
         context = {
             "symptoms": ["High latency", "Connection refused"],
@@ -692,7 +702,9 @@ class TestEnrichmentNodePipeline:
             ),
         ]
         retriever = _MockKnowledgeRetriever(results=results)
-        node = RAGEnrichmentNode(knowledge_retriever=retriever, top_k=5)
+        node = RAGEnrichmentNode(
+            knowledge_retriever=cast(KnowledgeRetriever, retriever), top_k=5
+        )
 
         context = {
             "symptoms": ["err"],
@@ -707,9 +719,11 @@ class TestEnrichmentNodePipeline:
     def test_enrichment_missing_context_keys_no_crash(self):
         """Contexto sem chaves esperadas nao causa excecao."""
         retriever = _MockKnowledgeRetriever(results=[])
-        node = RAGEnrichmentNode(knowledge_retriever=retriever)
+        node = RAGEnrichmentNode(
+            knowledge_retriever=cast(KnowledgeRetriever, retriever)
+        )
 
-        context = {}
+        context: dict[str, object] = {}
         result = node.execute(context)
 
         assert result["rag_available"] is True
@@ -741,7 +755,10 @@ class TestDomainRerankerIntegration:
             metadata={"service": "logging-svc", "level": "INFO", "deviation": 0.5},
         )
 
-        results = reranker.rerank([r1, r2], query="payment failure", top_k=2)
+        results = cast(
+            "list[_FakeSearchResult]",
+            reranker.rerank([r1, r2], query="payment failure", top_k=2),
+        )
 
         assert len(results) == 2
         # Payment-svc (criticidade alta + ERROR) deve vir primeiro
@@ -756,7 +773,7 @@ class TestDomainRerankerIntegration:
     def test_rerank_respects_top_k(self):
         """Reranker retorna no maximo top_k resultados."""
         reranker = DomainReranker()
-        results_in = [
+        results_in: list[object] = [
             _FakeSearchResult(f"result-{i}", score=0.5 + i * 0.05) for i in range(10)
         ]
         results = reranker.rerank(results_in, query="test", top_k=3)
@@ -850,7 +867,10 @@ class TestCoTRetrieverQueryExpanderPipeline:
         ctx = SearchContext(
             iteration=1,
             query="db error",
-            results=[_FakeSearchResult("connection pool exhausted on database")],
+            results=cast(
+                "list[SearchResult]",
+                [_FakeSearchResult("connection pool exhausted on database")],
+            ),
             entities=["metric:connections"],
         )
         expanded = expander.expand_query("new query", [ctx])
@@ -920,7 +940,7 @@ class TestRankSignalsComputation:
     def test_temporal_recency_no_timestamps(self):
         """Sem timestamps, todos recebem recencia 0.5 (neutro)."""
         reranker = DomainReranker()
-        results = [
+        results: list[object] = [
             _FakeSearchResult("a", metadata={}),
             _FakeSearchResult("b", metadata={}),
         ]
@@ -930,7 +950,7 @@ class TestRankSignalsComputation:
     def test_temporal_recency_with_timestamps(self):
         """Resultado mais recente recebe 1.0, mais antigo 0.0."""
         reranker = DomainReranker()
-        results = [
+        results: list[object] = [
             _FakeSearchResult("old", metadata={"timestamp": 1000.0}),
             _FakeSearchResult("new", metadata={"timestamp": 2000.0}),
         ]

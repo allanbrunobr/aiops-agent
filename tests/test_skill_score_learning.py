@@ -62,6 +62,7 @@ def test_llm_run_updates_score_and_uses(tmp_path):
         verification_mode="measured",
     )
     updated = db.get_skill("pool")
+    assert updated is not None
     assert updated.total_uses == 1
     assert updated.success_count == 1
     assert updated.utility_score == pytest.approx(0.3 * 1.0 + 0.7 * 0.6)
@@ -85,7 +86,9 @@ def test_simulated_success_does_not_count_as_measured_success(tmp_path, mode):
         client=None,
         verification_mode=mode,
     )
-    assert db.get_skill("pool").success_count == 0
+    after = db.get_skill("pool")
+    assert after is not None
+    assert after.success_count == 0
 
 
 def test_pending_proposal_blocks_new_rewrites_of_the_default_skill(tmp_path):
@@ -139,7 +142,9 @@ def test_low_scores_trigger_a_pending_proposal(tmp_path):
     )
     assert proposal is not None
     assert len(db.list_skill_proposals(status="pending")) == 1
-    assert db.get_skill("pool").system_prompt == "p"  # ativa só depois de aprovar
+    active = db.get_skill("pool")
+    assert active is not None
+    assert active.system_prompt == "p"  # ativa só depois de aprovar
 
 
 def test_no_llm_run_does_not_move_the_score(tmp_path):
@@ -160,5 +165,6 @@ def test_no_llm_run_does_not_move_the_score(tmp_path):
         client=None,
     )
     updated = db.get_skill("pool")
+    assert updated is not None
     assert updated.total_uses == 0
     assert updated.utility_score == pytest.approx(0.6)

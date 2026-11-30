@@ -9,10 +9,13 @@ Cobre:
 
 from __future__ import annotations
 
+from typing import cast
+
 import pytest
 
 from rag.cot_retriever import CoTObservabilityRetriever, SearchContext
 from rag.query_expansion import QueryExpander
+from rag.retriever import SearchResult
 
 pytestmark = pytest.mark.unit
 
@@ -33,7 +36,7 @@ class _FakeChunk:
     def __init__(self, text: str, source: str = "log"):
         self.text = text
         self.source = source
-        self.metadata = {}
+        self.metadata: dict[str, object] = {}
 
 
 class _FakeSearchResult:
@@ -42,6 +45,11 @@ class _FakeSearchResult:
     def __init__(self, text: str, score: float = 0.9):
         self.chunk = _FakeChunk(text)
         self.score = score
+
+
+def _fake_results(*texts: str) -> list[SearchResult]:
+    """Lista de _FakeSearchResult tipada como SearchResult (duck-typing no teste)."""
+    return cast("list[SearchResult]", [_FakeSearchResult(t) for t in texts])
 
 
 # ── Story 9.1: Search Context Tracking ────────────────────────────────────────
@@ -251,11 +259,9 @@ class TestGenerateFollowUpQuery:
         ctx = SearchContext(
             iteration=1,
             query="q",
-            results=[
-                _FakeSearchResult(
-                    "connection pool exhausted — max 10 connections reached"
-                )
-            ],
+            results=_fake_results(
+                "connection pool exhausted — max 10 connections reached"
+            ),
             entities=[],
         )
         suggestion = expander._generate_follow_up_query(ctx)
@@ -266,9 +272,7 @@ class TestGenerateFollowUpQuery:
         ctx = SearchContext(
             iteration=1,
             query="q",
-            results=[
-                _FakeSearchResult("heap memory usage at 98% — possible memory leak")
-            ],
+            results=_fake_results("heap memory usage at 98% — possible memory leak"),
             entities=[],
         )
         suggestion = expander._generate_follow_up_query(ctx)
@@ -280,7 +284,7 @@ class TestGenerateFollowUpQuery:
         ctx = SearchContext(
             iteration=1,
             query="q",
-            results=[_FakeSearchResult("disk I/O latency spike detected")],
+            results=_fake_results("disk I/O latency spike detected"),
             entities=[],
         )
         suggestion = expander._generate_follow_up_query(ctx)
@@ -298,7 +302,7 @@ class TestGenerateFollowUpQuery:
         prev_ctx = SearchContext(
             iteration=1,
             query="q",
-            results=[_FakeSearchResult("disk I/O spike")],  # Sem padrão conhecido
+            results=_fake_results("disk I/O spike"),  # Sem padrão conhecido
             entities=["payment-svc"],
         )
         expanded = expander.expand_query("new query", [prev_ctx])

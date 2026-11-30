@@ -7,6 +7,7 @@ e degradação graciosa do cross-encoder Tier 2.
 
 from __future__ import annotations
 
+from typing import cast
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -27,9 +28,9 @@ def _make_chunk(
     services: list[str] | None = None,
     timestamp: float | None = None,
     weight: float = 0.0,
-) -> object:
+) -> MagicMock:
     """Cria um IndexedChunk falso com atributos mínimos necessários."""
-    metadata: dict = {}
+    metadata: dict[str, object] = {}
     if level:
         metadata["level"] = level
     if service:
@@ -61,7 +62,7 @@ def _make_result(
     services: list[str] | None = None,
     timestamp: float | None = None,
     weight: float = 0.0,
-) -> object:
+) -> MagicMock:
     """Cria um SearchResult falso compatível com DomainReranker."""
     result = MagicMock()
     result.chunk = _make_chunk(
@@ -76,6 +77,11 @@ def _make_result(
     )
     result.score = score
     return result
+
+
+def _mocks(output: list[object]) -> list[MagicMock]:
+    """Os resultados de rerank() são os MagicMocks passados (tipados como object)."""
+    return cast("list[MagicMock]", output)
 
 
 # ---------------------------------------------------------------------------
@@ -261,21 +267,21 @@ class TestRerank:
     def test_returns_top_k_results(self):
         """rerank() deve retornar no máximo top_k resultados."""
         reranker = DomainReranker()
-        results = [_make_result(score=0.5) for _ in range(20)]
-        output = reranker.rerank(results, query="test", top_k=5)
+        results: list[object] = [_make_result(score=0.5) for _ in range(20)]
+        output = _mocks(reranker.rerank(results, query="test", top_k=5))
         assert len(output) == 5
 
     def test_returns_all_when_fewer_than_top_k(self):
         """rerank() deve retornar todos os resultados se houver menos que top_k."""
         reranker = DomainReranker()
-        results = [_make_result(score=0.5) for _ in range(3)]
-        output = reranker.rerank(results, query="test", top_k=10)
+        results: list[object] = [_make_result(score=0.5) for _ in range(3)]
+        output = _mocks(reranker.rerank(results, query="test", top_k=10))
         assert len(output) == 3
 
     def test_empty_results_returns_empty(self):
         """rerank() com lista vazia deve retornar lista vazia."""
         reranker = DomainReranker()
-        output = reranker.rerank([], query="test", top_k=10)
+        output = _mocks(reranker.rerank([], query="test", top_k=10))
         assert output == []
 
     def test_sorted_by_fusion_score_descending(self):
@@ -298,8 +304,10 @@ class TestRerank:
             score=0.8,
         )
 
-        output = reranker.rerank(
-            [weak, strong], query="error investigation", top_k=10, use_tier2=False
+        output = _mocks(
+            reranker.rerank(
+                [weak, strong], query="error investigation", top_k=10, use_tier2=False
+            )
         )
         assert len(output) == 2
         # O resultado forte deve aparecer primeiro
@@ -326,8 +334,8 @@ class TestRerank:
             text="payment connection error",
         )
 
-        output = reranker.rerank(
-            [debug_result, payment_result], query="incident", top_k=10
+        output = _mocks(
+            reranker.rerank([debug_result, payment_result], query="incident", top_k=10)
         )
         assert output[0].chunk.metadata["service"] == "payment-svc"
 
@@ -338,20 +346,22 @@ class TestRerank:
             service_criticality_map=criticality_map, use_cross_encoder=False
         )
 
-        results = [
+        results: list[object] = [
             _make_result(
                 level="ERROR", service="payment-svc", deviation=5.0, score=0.9
             ),
             _make_result(level="INFO", service="unknown-svc", deviation=0.1, score=0.3),
         ]
-        output = reranker.rerank(results, query="test", top_k=10, use_tier2=False)
+        output = _mocks(
+            reranker.rerank(results, query="test", top_k=10, use_tier2=False)
+        )
         assert output[0].chunk.metadata["service"] == "payment-svc"
 
     def test_score_written_back_to_result(self):
         """rerank() deve escrever o score de fusão de volta em result.score."""
         reranker = DomainReranker()
-        results = [_make_result(score=0.5, level="ERROR", deviation=5.0)]
-        output = reranker.rerank(results, query="test", top_k=10)
+        results: list[object] = [_make_result(score=0.5, level="ERROR", deviation=5.0)]
+        output = _mocks(reranker.rerank(results, query="test", top_k=10))
         # O score deve ter sido substituído pelo score de fusão
         assert 0.0 <= output[0].score <= 1.0
 
@@ -402,7 +412,7 @@ class TestCrossEncoderTier2:
         reranker._cross_encoder = mock_ce
         reranker.use_cross_encoder = True
 
-        results = [_make_result(score=0.5) for _ in range(5)]
+        results: list[object] = [_make_result(score=0.5) for _ in range(5)]
         reranker.rerank(results, query="test", top_k=5, use_tier2=True)
 
         # Cross-encoder não deve ter sido chamado (len <= 10)
@@ -413,7 +423,7 @@ class TestCrossEncoderTier2:
         import numpy as np
 
         # Cria 12 resultados para ultrapassar o threshold de 10
-        results = []
+        results: list[object] = []
         for i in range(12):
             level = "ERROR" if i < 6 else "INFO"
             results.append(
@@ -428,7 +438,9 @@ class TestCrossEncoderTier2:
         reranker._cross_encoder = mock_ce
         reranker.use_cross_encoder = True
 
-        output = reranker.rerank(results, query="test query", top_k=10, use_tier2=True)
+        output = _mocks(
+            reranker.rerank(results, query="test query", top_k=10, use_tier2=True)
+        )
 
         # Cross-encoder deve ter sido chamado
         mock_ce.predict.assert_called_once()
@@ -466,7 +478,12 @@ class TestCrossEncoderTier2:
 
         # Tier 1 scores arbitrários para testar a fórmula diretamente
         # split = max(1, 4 // 2) = 2
-        tier1_pairs = [(r1, 0.8), (r2, 0.6), (r3, 0.4), (r4, 0.2)]
+        tier1_pairs: list[tuple[object, float]] = [
+            (r1, 0.8),
+            (r2, 0.6),
+            (r3, 0.4),
+            (r4, 0.2),
+        ]
 
         blended = reranker._apply_tier2(tier1_pairs, query="test")
         assert len(blended) == 4
@@ -541,8 +558,8 @@ class TestChunkWeightKeyAlignment:
         reranker = DomainReranker()
         historical, current = self._make_pair()
 
-        output = reranker.rerank(
-            [historical, current], query="pool exhaustion", top_k=2
+        output = _mocks(
+            reranker.rerank([historical, current], query="pool exhaustion", top_k=2)
         )
 
         assert len(output) == 2

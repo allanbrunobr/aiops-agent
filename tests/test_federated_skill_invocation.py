@@ -17,6 +17,7 @@ Cenários:
 from __future__ import annotations
 
 import time
+from typing import Any, Protocol
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import jwt as pyjwt
@@ -188,10 +189,21 @@ def _make_a2a_app() -> FastAPI:
     return app
 
 
+class _HttpResponse(Protocol):
+    """Subconjunto da resposta do TestClient usado pelos testes.
+
+    Protocol evita acoplar ao pacote HTTP concreto (httpx/httpx2) do TestClient.
+    """
+
+    status_code: int
+
+    def json(self) -> Any: ...
+
+
 def _send_task(
     client: TestClient, skill_id: str, data: dict, task_id: str = "task-001"
-) -> dict:
-    """Envia tarefa A2A via POST /a2a/tasks e retorna a resposta JSON."""
+) -> _HttpResponse:
+    """Envia tarefa A2A via POST /a2a/tasks e retorna a resposta HTTP."""
     from auth.jwt_validator import issue_token
 
     token = issue_token(

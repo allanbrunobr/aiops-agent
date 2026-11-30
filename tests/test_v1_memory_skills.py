@@ -103,17 +103,35 @@ def test_learn_skills_step_ema_only_with_llm():
     router = SkillRouter(db)
     router.seed_default_skills()
     skill = router.route(["timeout"], ["svc"])
-    kw = dict(
-        tnr_result="success",
-        reflection={"score": 0.9, "lesson": "ok"},
-        tools_used=["query_logs"],
+    tnr_result = "success"
+    reflection = {"score": 0.9, "lesson": "ok"}
+    tools_used = ["query_logs"]
+    learn_skills_step(
+        db,
+        skill,
+        tnr_result=tnr_result,
+        reflection=reflection,
+        tools_used=tools_used,
         iteration_count=2,
         client=None,
+        use_llm=False,
     )
-    learn_skills_step(db, skill, use_llm=False, **kw)
-    assert db.get_skill(skill.skill_id).total_uses == 0
-    learn_skills_step(db, skill, use_llm=True, **kw)
-    assert db.get_skill(skill.skill_id).total_uses == 1
+    before = db.get_skill(skill.skill_id)
+    assert before is not None
+    assert before.total_uses == 0
+    learn_skills_step(
+        db,
+        skill,
+        tnr_result=tnr_result,
+        reflection=reflection,
+        tools_used=tools_used,
+        iteration_count=2,
+        client=None,
+        use_llm=True,
+    )
+    after = db.get_skill(skill.skill_id)
+    assert after is not None
+    assert after.total_uses == 1
     assert len(db.get_skill_outcomes(skill.skill_id)) == 2
 
 
