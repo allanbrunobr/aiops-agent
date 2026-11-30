@@ -1,0 +1,19 @@
+[
+  {
+    "number": 1,
+    "category": "functional",
+    "title": "B5: estado terminal honesto + matriz exit codes + skill learning medido (AIOPS-76)",
+    "description": "SPEC docs/b5-terminal-state-agent-prompt.md (re-mapeada V1). 4 gaps: AWAITING_APPROVAL terminal label (RESOLVED só TNR medido success ou read-only auto-aprovado); skill learning gate verification_mode==measured; mapa exit codes docs; testes matriz TNR×exit (safety/tnr.py todos valores). Não quebrar contrato CLI 0/1/2/3.",
+    "dependencies": "none",
+    "steps": [
+      "ler spec docs/b5-terminal-state-agent-prompt.md",
+      "TDD teste falha antes",
+      "AWAITING_APPROVAL+skill gate measured+docs+matriz testes",
+      "unit≥2195+snapshot17+mypy total Success+ruff",
+      "smoke exit3",
+      "commit 'B5'",
+      "passes=true"
+    ],
+    "passes": false
+  }
+]
