@@ -61,6 +61,6 @@
       ".venv/bin/mypy <arquivos batch> → Success; .venv/bin/ruff check . → clean",
       "commit 'chore(higiene): mypy limpo em tests restante tests + scripts (HY4)'; setar passes=true só se mypy Success+unit/snapshot verdes"
     ],
-    "passes": false
+    "passes": true
   }
 ]
