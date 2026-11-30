@@ -1,0 +1,27 @@
+[
+  {
+    "id": "HY1",
+    "title": "higiene mypy tests auth/notifications/a2a",
+    "passes": true
+  },
+  {
+    "id": "HY2",
+    "title": "higiene mypy tests RAG/skills/reranker",
+    "passes": true
+  },
+  {
+    "id": "HY3",
+    "title": "higiene mypy tests core/engine/safety/databricks",
+    "passes": true
+  },
+  {
+    "id": "HY4a",
+    "title": "higiene mypy tests output/search/rust/webhook/orchestrator",
+    "passes": true
+  },
+  {
+    "id": "HY4b",
+    "title": "higiene mypy tests restante + scripts (mypy zero)",
+    "passes": true
+  }
+]

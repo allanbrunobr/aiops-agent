@@ -1,27 +1,14 @@
 [
   {
-    "id": "HY1",
-    "title": "higiene mypy tests auth/notifications/a2a",
-    "passes": true
+    "id": "ST1",
+    "title": "Auto-telemetria do agente (tokens/latência/escaladas)",
+    "description": "Estender wrapper LLM p/ capturar tokens+latência; métricas agent_llm_* via coletor/endpoint existente; sem deps novas; mypy total Success; 2169 unit.",
+    "passes": false
   },
   {
-    "id": "HY2",
-    "title": "higiene mypy tests RAG/skills/reranker",
-    "passes": true
-  },
-  {
-    "id": "HY3",
-    "title": "higiene mypy tests core/engine/safety/databricks",
-    "passes": true
-  },
-  {
-    "id": "HY4a",
-    "title": "higiene mypy tests output/search/rust/webhook/orchestrator",
-    "passes": true
-  },
-  {
-    "id": "HY4b",
-    "title": "higiene mypy tests restante + scripts (mypy zero)",
-    "passes": true
+    "id": "EG1",
+    "title": "Governança escalada: persistência estado opt-in + self-health",
+    "description": "Persistência JSON opt-in do cooldown/rearm entre restarts (dedup JÁ existe, não reimplementar); self-health do monitor; mypy total Success; 2169 unit.",
+    "passes": false
   }
 ]
