@@ -16,6 +16,7 @@ código que o endpoint usa — e exercitam o POST de verdade.
 from __future__ import annotations
 
 import uuid
+from typing import Any
 
 import anyio
 import pytest
@@ -35,7 +36,7 @@ class _FakeOAuth:
         {"id": "client-a", "scopes": ["aiops:search"], "secret": "s3cret-a"},
         {"id": "client-b", "scopes": ["aiops:search"], "secret": "s3cret-b"},
     ]
-    trusted_issuers = []
+    trusted_issuers: list[str] = []
 
 
 class _FakeConfig:
@@ -67,7 +68,7 @@ def session_of_client_a():
     transport = sse_mod._sse_transport
     assert transport is not None
     session_id = uuid.uuid4()
-    send, recv = anyio.create_memory_object_stream(max_buffer_size=8)
+    send, recv = anyio.create_memory_object_stream[Any](max_buffer_size=8)
     transport._read_stream_writers[session_id] = send
     transport._session_owners[session_id] = authorization_context(
         _principal_user("client-a", ["aiops:search"])

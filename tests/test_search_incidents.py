@@ -24,7 +24,14 @@ def _make_mock_result(
     """Cria mock de SearchResult."""
 
     class MockResult:
-        pass
+        incident_id: str
+        summary: str
+        diagnosis: str
+        resolution: str
+        confidence: float
+        score: float
+        service: str
+        tags: list[str]
 
     r = MockResult()
     r.incident_id = incident_id

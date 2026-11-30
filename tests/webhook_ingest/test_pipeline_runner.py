@@ -96,7 +96,7 @@ async def test_pipeline_isolation_on_failure():
         await asyncio.sleep(0)
         completed.append(alert.correlation_id)
 
-    runner._execute_pipeline = patched_execute
+    setattr(runner, "_execute_pipeline", patched_execute)
 
     try:
         await runner.submit(_make_alert("inc-fail"))
@@ -119,7 +119,7 @@ async def test_queue_full_returns_false():
 
     # max_concurrent=1, max_queued=1: slot para 1 ativo + 1 na fila
     runner = PipelineRunner(max_concurrent=1, max_queued=1)
-    runner._execute_pipeline = blocking_execute
+    setattr(runner, "_execute_pipeline", blocking_execute)
     await runner.start()
 
     try:
@@ -174,7 +174,7 @@ async def test_each_pipeline_gets_unique_correlation_id():
         correlation_ids.append(alert.correlation_id)
 
     runner = PipelineRunner(max_concurrent=3, max_queued=10)
-    runner._execute_pipeline = track_execute
+    setattr(runner, "_execute_pipeline", track_execute)
     await runner.start()
     try:
         await runner.submit(_make_alert("inc-a"))

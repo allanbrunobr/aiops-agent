@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+from typing import TYPE_CHECKING
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -32,6 +33,9 @@ from agents.orchestrator import (
     InvestigationPlan,
     InvestigationStep,
 )
+
+if TYPE_CHECKING:
+    from rag.memory import DiagnosticSkill
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -72,7 +76,7 @@ def _make_report(text: str = "CPU spike on payment-svc") -> MagicMock:
     return report
 
 
-def _make_skill(name: str = "test-skill") -> MagicMock:
+def _make_skill(name: str = "test-skill") -> DiagnosticSkill:
     from rag.memory import DiagnosticSkill
 
     return DiagnosticSkill(
@@ -548,7 +552,7 @@ class TestOrchestratorRun:
         return db, router
 
     def test_run_returns_agent_outcome(self):
-        responses = [
+        responses: list[dict] = [
             # _generate_plan
             {
                 "hypothesis": "pool exhaustion",
@@ -640,7 +644,7 @@ class TestOrchestratorRun:
 
     def test_tnr_regression_triggers_replan(self):
         """TNR regression deve incrementar replans e tentar nova investigação."""
-        responses = [
+        responses: list[dict] = [
             # plan inicial
             {
                 "hypothesis": "h",

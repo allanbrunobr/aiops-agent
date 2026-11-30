@@ -80,6 +80,7 @@ def test_metric_filter_rust_matches_python_for_any_threshold(
 def test_metric_filter_custom_threshold_actually_reaches_rust(incident, monkeypatch):
     """Config custom não cai mais no fallback silencioso."""
     calls: list[dict] = []
+    assert mf._rust is not None
     real = mf._rust.filter_metrics
 
     def spy(metrics, **kw):
@@ -138,6 +139,7 @@ def test_trace_filter_rust_matches_python_for_any_threshold(
 @pytest.mark.unit
 def test_trace_filter_custom_threshold_actually_reaches_rust(incident, monkeypatch):
     calls: list[dict] = []
+    assert tf._rust is not None
     real = tf._rust.filter_traces
 
     def spy(spans, **kw):
@@ -202,9 +204,12 @@ def test_sanitizer_custom_patterns_are_honoured_not_ignored(monkeypatch):
 @pytest.mark.unit
 def test_sanitizer_custom_patterns_warn_once_and_skip_rust(monkeypatch):
     calls = []
-    monkeypatch.setattr(
-        ts._rust, "detect_taint_single", lambda t: calls.append(t) or "clean"
-    )
+
+    def spy(t):
+        calls.append(t)
+        return "clean"
+
+    monkeypatch.setattr(ts._rust, "detect_taint_single", spy)
     warnings = []
     monkeypatch.setattr(
         ts.log, "warning", lambda event, **kw: warnings.append((event, kw))
@@ -222,9 +227,12 @@ def test_sanitizer_custom_patterns_warn_once_and_skip_rust(monkeypatch):
 @pytest.mark.unit
 def test_sanitizer_without_custom_patterns_uses_rust(monkeypatch):
     calls = []
-    monkeypatch.setattr(
-        ts._rust, "detect_taint_single", lambda t: calls.append(t) or "clean"
-    )
+
+    def spy(t):
+        calls.append(t)
+        return "clean"
+
+    monkeypatch.setattr(ts._rust, "detect_taint_single", spy)
     ts.TelemetrySanitizer()._detect_taint("hello")
     assert calls == ["hello"]
 

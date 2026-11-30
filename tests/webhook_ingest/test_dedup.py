@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 from datetime import datetime, timezone
+from typing import Any
 
 import pytest
 
@@ -15,7 +16,7 @@ pytestmark = pytest.mark.unit
 
 def _make_alert(**overrides) -> NormalizedAlert:
     """Helper para criar NormalizedAlert de teste."""
-    defaults = {
+    defaults: dict[str, Any] = {
         "source": "pagerduty",
         "source_id": "P123",
         "correlation_id": "inc-20260308-abc12345",

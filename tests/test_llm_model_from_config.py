@@ -12,7 +12,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from config.loader import AppConfig, resolve_llm_model
+from config.loader import AppConfig, LLMConfig, resolve_llm_model
 
 
 @pytest.mark.unit
@@ -20,14 +20,14 @@ class TestResolveLlmModel:
     def test_config_value_is_used(self, monkeypatch):
         monkeypatch.delenv("AIOPS_LLM_MODEL", raising=False)
         assert (
-            resolve_llm_model(AppConfig(llm={"model_name": "claude-from-yaml"}))
+            resolve_llm_model(AppConfig(llm=LLMConfig(model_name="claude-from-yaml")))
             == "claude-from-yaml"
         )
 
     def test_legacy_env_variable_still_wins(self, monkeypatch):
         monkeypatch.setenv("AIOPS_LLM_MODEL", "claude-from-env")
         assert (
-            resolve_llm_model(AppConfig(llm={"model_name": "claude-from-yaml"}))
+            resolve_llm_model(AppConfig(llm=LLMConfig(model_name="claude-from-yaml")))
             == "claude-from-env"
         )
 
@@ -51,7 +51,7 @@ class TestEntrypointsUseTheConfig:
             patch("dataclasses.replace", side_effect=lambda s, **kw: s),
         ):
             orch.return_value.run.return_value = MagicMock(mitigation={}, diagnosis={})
-            make_diagnoser_node(AppConfig(llm={"model_name": "claude-from-yaml"}))(
-                state
-            )
+            make_diagnoser_node(
+                AppConfig(llm=LLMConfig(model_name="claude-from-yaml"))
+            )(state)
         assert orch.call_args.kwargs["model"] == "claude-from-yaml"

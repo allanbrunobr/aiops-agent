@@ -360,6 +360,8 @@ class TestPostmortemTrackingSection:
             tracker_issue_key="OPS-123",
         )
 
+        assert md_path is not None
+
         content = md_path.read_text()
         assert "## Incident Tracking" in content
         assert "OPS-123" in content
@@ -375,6 +377,8 @@ class TestPostmortemTrackingSection:
             output_dir=str(tmp_path),
             output_format="markdown",
         )
+
+        assert md_path is not None
 
         content = md_path.read_text()
         assert "## Incident Tracking" not in content
@@ -399,6 +403,7 @@ class TestPostmortemTrackingSection:
 
         import json
 
+        assert json_path is not None
         data = json.loads(json_path.read_text())
         assert "tracking" in data
         assert data["tracking"]["issue_key"] == "OPS-123"
@@ -416,6 +421,7 @@ class TestPostmortemTrackingSection:
 
         import json
 
+        assert json_path is not None
         data = json.loads(json_path.read_text())
         assert "tracking" not in data
 

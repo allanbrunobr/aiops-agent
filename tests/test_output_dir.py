@@ -94,6 +94,7 @@ class TestPostmortemOutputDir:
                 output_dir=str(tmp_path),
             )
 
+        assert path is not None
         assert path.exists(), f"Postmortem não encontrado em {path}"
         assert path.parent == tmp_path, f"Postmortem não está em tmp_path: {path}"
         assert path.stat().st_size > 0, "Postmortem vazio"
@@ -119,6 +120,7 @@ class TestPostmortemOutputDir:
             )
 
         assert nested.exists(), f"Diretório aninhado não criado: {nested}"
+        assert path is not None
         assert path.exists(), f"Postmortem não encontrado em {path}"
         assert path.parent == nested
 
@@ -135,6 +137,7 @@ class TestPostmortemOutputDir:
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             path, _ = step_postmortem(pipeline_result, simulated_incident)
 
+        assert path is not None
         assert path.exists(), f"Postmortem não encontrado em {path}"
         assert path.parent == Path("output"), f"Postmortem não em output/: {path}"
         # Cleanup: remove o arquivo gerado em output/

@@ -16,8 +16,12 @@ from __future__ import annotations
 import dataclasses
 import math
 import random
+from typing import TYPE_CHECKING, cast
 
 import pytest
+
+if TYPE_CHECKING:
+    from _typeshed import DataclassInstance
 
 pytestmark = pytest.mark.rust
 
@@ -43,7 +47,11 @@ def _both_paths(module, monkeypatch, call):
 def _close(a, b, path="") -> list[str]:
     """Diferenças entre dois valores; floats com tolerância relativa 1e-9."""
     if dataclasses.is_dataclass(a) and dataclasses.is_dataclass(b):
-        return _close(dataclasses.asdict(a), dataclasses.asdict(b), path)
+        return _close(
+            dataclasses.asdict(cast("DataclassInstance", a)),
+            dataclasses.asdict(cast("DataclassInstance", b)),
+            path,
+        )
     if isinstance(a, float) or isinstance(b, float):
         if (
             isinstance(a, (int, float))
@@ -424,6 +432,7 @@ def test_log_parser_rust_keeps_aware_timestamps(local_tz_not_utc):
     templates = lp.LogParser().parse(logs)
     assert templates
     for t in templates:
+        assert t.first_seen is not None and t.last_seen is not None
         assert (
             t.first_seen.tzinfo is not None
             and t.first_seen.utcoffset() == dt.timedelta(0)

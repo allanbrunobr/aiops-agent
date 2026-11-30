@@ -9,6 +9,7 @@ Notificações `resolved` eram submetidas como incidente novo.
 from __future__ import annotations
 
 import copy
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -18,7 +19,7 @@ from tests.test_webhook_router import PAYLOAD, _app, _post, _Runner
 
 
 def _payload(severity: str, status: str = "firing") -> dict:
-    p = copy.deepcopy(PAYLOAD)
+    p: dict[str, Any] = copy.deepcopy(PAYLOAD)
     p["alerts"][0]["status"] = status
     p["status"] = status
     if severity:

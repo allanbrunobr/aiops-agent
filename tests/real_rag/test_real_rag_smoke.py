@@ -17,8 +17,12 @@ import random
 import subprocess
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 import pytest
+
+if TYPE_CHECKING:
+    from rag.retriever import SearchResult
 
 # find_spec em vez de importorskip: importorskip importaria torch na coleta e o
 # gate de tests/conftest.py (AC #4) proíbe módulo ML carregado durante a coleta.
@@ -106,6 +110,7 @@ def test_save_load_roundtrip_and_stale_hash(indexer, tmp_path):
     fresh = ObservabilityIndexer()
     assert fresh.load_index(cache, content_hash="hash-a") is True
     fresh._load_model()
+    assert fresh.index is not None and indexer.index is not None
     assert fresh.index.ntotal == indexer.index.ntotal
 
     before = ObservabilityRetriever(indexer).search(_QUERY, top_k=5)
@@ -128,7 +133,10 @@ def test_cross_encoder_real_loads_and_reranks(indexer):
     results = ObservabilityRetriever(indexer).search(
         _QUERY, top_k=20, use_reranking=False
     )
-    ranked = reranker.rerank(results, _QUERY, top_k=5, use_tier2=True)
+    ranked = cast(
+        "list[SearchResult]",
+        reranker.rerank(cast("list[object]", results), _QUERY, top_k=5, use_tier2=True),
+    )
     assert 0 < len(ranked) <= 5
     scores = [r.score for r in ranked]
     assert scores == sorted(scores, reverse=True)

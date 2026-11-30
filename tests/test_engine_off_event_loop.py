@@ -16,6 +16,8 @@ import dataclasses
 import json
 import secrets
 import time
+from collections.abc import Awaitable
+from typing import TypeVar
 
 import httpx
 import pytest
@@ -33,7 +35,10 @@ class _SlowEngine:
         return dataclasses.replace(state, diagnosis={"root_cause": "pool exhausted"})
 
 
-async def _ticks_while(coro) -> tuple[int, object]:
+_T = TypeVar("_T")
+
+
+async def _ticks_while(coro: Awaitable[_T]) -> tuple[int, _T]:
     ticks = 0
     done = asyncio.Event()
 
