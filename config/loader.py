@@ -64,6 +64,10 @@ class MonitorConfig(BaseModel):
     interval_seconds: float = Field(default=60.0, gt=0)
     ewma_threshold: float = 0.90  # limiar-alvo do ETA (unidade da métrica)
     escalate_eta_minutes: float = Field(default=30.0, gt=0)
+    # MM1: correlação multi-métrica (opt-in; OFF = comportamento anterior)
+    correlation_enabled: bool = False
+    correlation_min_strength: float = Field(default=0.6, ge=0, le=1)
+    correlation_min_metrics: int = Field(default=2, ge=2)
 
 
 class SafetyConfig(BaseModel):

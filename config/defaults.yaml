@@ -19,6 +19,9 @@ monitor:
   interval_seconds: 60           # Intervalo entre ticks
   ewma_threshold: 0.90           # Limiar-alvo do ETA (na unidade da métrica monitorada)
   escalate_eta_minutes: 30       # ETA <= isto com nível >= warning => should_escalate
+  correlation_enabled: false     # MM1: correlação multi-métrica Spearman (opt-in)
+  correlation_min_strength: 0.6  # correlação média par-a-par mínima
+  correlation_min_metrics: 2     # métricas co-rising mínimas
 
 # Configuração de segurança
 safety:

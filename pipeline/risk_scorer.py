@@ -12,6 +12,7 @@ import math
 from dataclasses import dataclass
 
 from pipeline.log_predictor import LogBurstSignal
+from pipeline.metric_correlation import CorrelationSignal
 from pipeline.saturation_detector import SaturationSignal
 from pipeline.trace_predictor import LatencyDriftSignal
 
@@ -127,6 +128,8 @@ def _score_saturation_signal(signal: SaturationSignal | None) -> float:
 # no teto é o sinal que o slope perde, então ganha peso próprio.
 _WEIGHTS_BASE = (0.4, 0.3, 0.3, 0.0)  # metric, log, latency, saturation
 _WEIGHTS_WITH_SATURATION = (0.25, 0.15, 0.30, 0.30)
+# Bônus máximo (pontos de score) da correlação multi-métrica (MM1).
+CORRELATION_BONUS_MAX = 20.0
 
 
 def compute_risk_score(
@@ -135,6 +138,7 @@ def compute_risk_score(
     latency_signal: LatencyDriftSignal | None,
     use_relative_slope: bool = False,
     saturation_signal: SaturationSignal | None = None,
+    correlation_signal: CorrelationSignal | None = None,
 ) -> float:
     """Combina sinais preditivos em score de risco de 0 a 100 (FR-P6).
 
@@ -142,7 +146,11 @@ def compute_risk_score(
     Com ``saturation_signal`` (D4) os pesos são renormalizados (soma 1):
     metric=25%, log=15%, latency=30%, saturation=30%.
     ``use_relative_slope`` troca os limiares absolutos de slope pelos relativos.
-    Retorna 0.0 se todos os sinais forem None.
+    ``correlation_signal`` (MM1, opt-in): bônus ADITIVO capped
+    ``min(20, 20*strength)`` somado ao score final (clamp 0..100). Escolhido em
+    vez de renormalizar pesos porque os pesos base ficam intocados (snapshots)
+    e o bônus nunca reduz o score — correlação só reforça. ``None`` = exato
+    comportamento anterior. Retorna 0.0 se todos os sinais forem None.
     """
     metric_score = _score_metric_signal(metric_signal, use_relative_slope)
     log_score = _score_log_signal(log_signal)
@@ -151,6 +159,12 @@ def compute_risk_score(
     sat_score = _score_saturation_signal(saturation_signal)
     wm, wl, wt, ws = _WEIGHTS_WITH_SATURATION if saturation_signal else _WEIGHTS_BASE
     weighted = wm * metric_score + wl * log_score + wt * latency_score + ws * sat_score
+    if correlation_signal is not None and correlation_signal.co_rising:
+        strength = correlation_signal.strength
+        if math.isfinite(strength):
+            weighted += min(
+                CORRELATION_BONUS_MAX, CORRELATION_BONUS_MAX * max(0.0, strength)
+            )
     return min(100.0, max(0.0, weighted))
 
 

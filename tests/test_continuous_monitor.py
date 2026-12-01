@@ -145,3 +145,50 @@ def test_tick_path_imports_no_llm() -> None:
         env={"PYTHONPATH": "."},
     )
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+def _multi_csv(path: Path, series: dict[str, list[float]]) -> Path:
+    with path.open("w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["timestamp", "service", "metric_name", "value"])
+        for metric, values in series.items():
+            for i, v in enumerate(values):
+                w.writerow([(T0 + timedelta(minutes=i)).isoformat(), "svc", metric, v])
+    return path
+
+
+def _multi_tick(tmp_path: Path, *, enabled: bool | None) -> MonitorTick:
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    series = {
+        "mem": [100.0, 104.0, 109.0, 115.0, 122.0, 131.0, 142.0, 156.0],
+        "lat": [50.0, 52.0, 56.0, 61.0, 68.0, 78.0, 92.0, 112.0],
+    }
+    src = CsvMetricsSource(_multi_csv(tmp_path / "multi.csv", series))
+    if enabled is None:
+        mon = ContinuousMonitor(src, metrics=[""], ewma_threshold=1000.0)
+    else:
+        mon = ContinuousMonitor(
+            src, metrics=[""], ewma_threshold=1000.0, correlation_enabled=enabled
+        )
+    return mon.tick(T0 + timedelta(minutes=7))
+
+
+def test_correlation_enabled_reinforces_score(tmp_path: Path) -> None:
+    off = _multi_tick(tmp_path / "off", enabled=None)
+    on = _multi_tick(tmp_path / "on", enabled=True)
+    assert on.score > off.score
+
+
+def test_correlation_default_off_identical(tmp_path: Path) -> None:
+    default = _multi_tick(tmp_path / "d", enabled=None)
+    explicit = _multi_tick(tmp_path / "e", enabled=False)
+    assert default == explicit
+
+
+def test_monitor_config_correlation_defaults() -> None:
+    cfg = AppConfig().monitor
+    assert (
+        cfg.correlation_enabled,
+        cfg.correlation_min_strength,
+        cfg.correlation_min_metrics,
+    ) == (False, 0.6, 2)

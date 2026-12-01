@@ -39,6 +39,7 @@ from core.lifecycle import LifecycleEvent
 from data.models import MetricPoint
 from domain.alert import NormalizedAlert
 from domain.incident_state import IncidentState
+from pipeline.metric_correlation import compute_metric_correlation
 from pipeline.metric_predictor import compute_ewma_slope
 from pipeline.predictive_stage import (
     MIN_RELATIVE_EFFECT,
@@ -381,6 +382,9 @@ class ContinuousMonitor:
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], datetime] | None = None,
         escalation: EscalationHook | None = None,
+        correlation_enabled: bool = False,
+        correlation_min_strength: float = 0.6,
+        correlation_min_metrics: int = 2,
     ) -> None:
         if interval_seconds <= 0:
             raise ValueError("interval_seconds deve ser > 0")
@@ -395,6 +399,9 @@ class ContinuousMonitor:
         self.sustained_levels = dict(sustained_levels or {})
         self.window = timedelta(minutes=window_minutes)
         self.step_seconds = step_seconds
+        self.correlation_enabled = correlation_enabled
+        self.correlation_min_strength = correlation_min_strength
+        self.correlation_min_metrics = correlation_min_metrics
         self._sleep = sleep
         self._clock = clock or (lambda: datetime.now(timezone.utc))
         self.history: list[MonitorTick] = []
@@ -423,6 +430,7 @@ class ContinuousMonitor:
         """Avalia a janela terminada em ``now`` (sem sleep, sem relógio)."""
         best: MetricTrendSignal | None = None
         saturation: SaturationSignal | None = None
+        informative: dict[str, list[MetricPoint]] = {}
         try:
             by_name = self._points(now)
         except Exception as exc:  # estado da fonte p/ self-health; propaga igual
@@ -452,6 +460,7 @@ class ContinuousMonitor:
                 saturation = sat
             if _relative_effect(values) < MIN_RELATIVE_EFFECT:
                 continue  # flat/ruído (D3)
+            informative[name] = points
             slope, eta = compute_ewma_slope(
                 points, span=10, threshold=self.ewma_threshold
             )
@@ -467,8 +476,20 @@ class ContinuousMonitor:
                     change_point_detected=imminent,
                     relative_slope=relative_slope(slope, sum(values) / len(values)),
                 )
+        corr = None
+        if self.correlation_enabled:
+            corr = compute_metric_correlation(
+                informative,
+                min_strength=self.correlation_min_strength,
+                min_metrics=self.correlation_min_metrics,
+            )
         raw = compute_risk_score(
-            best, None, None, use_relative_slope=True, saturation_signal=saturation
+            best,
+            None,
+            None,
+            use_relative_slope=True,
+            saturation_signal=saturation,
+            correlation_signal=corr,
         )
         score = self.tracker.update(raw)
         level = get_event_level(score)

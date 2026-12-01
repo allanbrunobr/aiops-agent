@@ -13,6 +13,6 @@
       "Verificar M5: pytest -m unit (verde cresce) + snapshot 17 INALTERADOS + mypy produção/tests/scripts Success + ruff check/format + main.py exit3",
       "Commit 'MM1' + feature_list[0].passes=true (preservar estrutura); reportar file:line+números+design"
     ],
-    "passes": false
+    "passes": true
   }
 ]
