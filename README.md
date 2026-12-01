@@ -22,6 +22,26 @@ The implementation is based on seven academic AIOps papers (2024–2025). See [A
 
 <sub>Demo dashboard (`python interfaces/demo/server.py`), sped up. Risk score, latency drift prediction and logs as the incident develops.</sub>
 
+## Features in action
+
+Real terminal output of recent features, recorded by [`scripts/record_feature_gifs.py`](scripts/record_feature_gifs.py) (reproducible: `.venv/bin/python scripts/record_feature_gifs.py`; needs [`agg`](https://github.com/asciinema/agg)). Long outputs are excerpts; `[... omitted ...]` marks each cut.
+
+![Continuous monitor: ticks with score, ETA and saturation until the first escalation](docs/screenshots/continuous-monitor.gif)
+
+<sub>**Continuous monitor** (`python main.py --monitor --source csv://… --no-llm`): zero-token ticks (score, ETA, saturation) until the first escalation. The proposal is simulated and needs human approval (exit 3).</sub>
+
+![Multi-metric correlation: risk score with and without the Spearman signal](docs/screenshots/multimetric-correlation.gif)
+
+<sub>**Multi-metric correlation** (MM1, opt-in via `monitor.correlation_enabled`): score with the feature off vs on, plus the Spearman strength of the co-rising metrics. Run through `ContinuousMonitor` directly with the default profile; the `--monitor` CLI does not expose this flag yet.</sub>
+
+![V1 diagnosis: root cause, safety verification and postmortem](docs/screenshots/v1-diagnosis.gif)
+
+<sub>**V1 diagnosis** (`python main.py --no-llm --no-rag --output-format json`): root cause, safety verdict (needs review) and postmortem, without an LLM.</sub>
+
+![Human feedback loop: approving or rejecting a mitigation changes the skill score](docs/screenshots/feedback-loop.gif)
+
+<sub>**Human feedback** (`--feedback-skill … --feedback-decision approved|rejected`): the reviewer decision moves the skill utility score (run against a copy of the memory DB).</sub>
+
 > The documentation is in English. Code comments, docstrings and the narrative demo mode (`/demo/story`) are in Portuguese.
 
 ---
