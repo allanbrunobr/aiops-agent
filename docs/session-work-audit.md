@@ -350,3 +350,61 @@ python -m pytest tests -m real_rag -q
 ---
 
 *Documento gerado para auditoria externa. Estado ancorado em `git log` real (`HEAD=76ee36d`) e gates executados. Seção §7 (fraquezas) e §8 (lições de processo) são intencionalmente autocríticas para facilitar revisão crítica honesta.*
+
+---
+
+## 13. ADENDO — Fases 17–19 (trabalho APÓS a redação inicial deste audit)
+
+> O corpo acima (§1–12) foi escrito quando `HEAD=3c65c98` (CI verde, FB2). Depois disso a sessão continuou. Esta seção completa o registro para que o revisor tenha **TUDO**. Estado final real: `origin/main = HEAD = 2204deb`, sync 0/0, CI 5/5 verde.
+
+### Fase 17 — MM1: correlação multi-métrica Spearman (`1f7e69b`)
+- **O quê:** sinal de correlação de posto (Spearman) entre *slopes* de múltiplas métricas numa janela deslizante, **opt-in** no Vigia Barato (`pipeline/continuous_monitor.py` + `pipeline/metric_predictor.py`). stdlib-only (sem numpy/scipy), zero LLM na camada barata.
+- **Por quê:** responder à fraqueza §7.8 (correlação multi-métrica ausente) e à pesquisa (§10): RCA estatístico por correlação de KPIs é a base barata recomendada pelos surveys (arXiv 2408.00803, ACM CSUR 2025).
+- **Evidência:** unit 2228 (era 2213; +15 testes MM1), snapshot 17 intactos, mypy total strict, ruff limpo. Opt-in → comportamento default inalterado.
+- **Revisor:** verificar se a correlação é realmente informativa (não espúria) em janela curta; amostra pequena (§7.2) ainda vale.
+
+### Fase 18 — PY1: pyright produção limpo (`e46f833`)
+- **Descoberta-raiz:** o pi-lens reportava "1190 erros"/"77 produção" porque o **pyright não estava configurado com o venv** → ~99% eram `reportMissingImports` falsos (structlog/fastapi/numpy/mcp/etc. instalados mas não resolvidos). O mypy (que resolve o venv) sempre esteve `Success`.
+- **Fix real:** `pyrightconfig.json` (`venvPath="."`, `venv=".venv"`, `pythonVersion="3.12"`, `typeCheckingMode="standard"`) + **14 erros de tipo REAIS** corrigidos por narrowing:
+  - `agents/diagnoser.py:119` (return `Unknown|LLMClient|None`→`LLMClient`)
+  - `interfaces/demo/server.py:322` (`.dict` em `dict`)
+  - `interfaces/http/api/accuracy.py:189` (`.list_all` em `IncidentStore`)
+  - `interfaces/mcp/rate_limiter.py:92` (`.validate_limit` em `object`)
+  - `interfaces/mcp/sse.py:302,305` (`.run`/`.create_initialization_options` em `None`)
+  - `rag/indexer.py:83,88` (assign `.model`; `SentenceEncoder|None`→`SentenceEncoder`)
+  - `rag/knowledge_retriever.py:31,35,45,55` (`.index`/`.model` em `object`)
+  - `rag/reranker.py:100` (assign `._cross_encoder`)
+- **Evidência:** `pyright` produção **0 erros** (com venv), mypy full `Success`, unit 2228, ruff limpo.
+- **Atualiza §7.4:** a "divergência Pyright≠mypy" era em grande parte **falta de config de venv**, não bug. Resolvido na produção. **Resta** tipagem nos *testes* (test doubles `_FakeIndexer`/`SimpleNamespace`/`object` não batem com tipos reais) — ~411 erros pyright em `tests/`, opcionais (testes passam em runtime). Cleanup futuro "TY1".
+
+### Fase 19 — GIF1: GIFs reais das features no README (`2204deb`)
+- **O quê:** `scripts/record_feature_gifs.py` (reprodutível) roda os comandos CLI reais, monta `.cast` (asciinema) e converte com `agg 1.9.0` → 4 GIFs em `docs/screenshots/`:
+  - `continuous-monitor.gif` (34782 B, 961×392)
+  - `multimetric-correlation.gif` (21361 B, 961×353)
+  - `v1-diagnosis.gif` (36163 B, 961×706)
+  - `feedback-loop.gif` (16716 B, 961×255)
+- README seção "Features em ação" (4 refs). Originais `demo.gif`/`how-it-works.gif` intactos.
+- **Evidência:** `file` confirma "GIF image data version 89a"; `ls -la` tamanhos reais; ruff limpo no script.
+
+### Tooling instalado (ambiente M5, não vai pro repo)
+- `pyright 1.1.414` (`.venv/bin/pyright`), `playwright 1.65.2` + chromium-headless-shell, `agg 1.9.0` (`~/.cargo/bin/agg`, via `cargo install --git https://github.com/asciinema/agg` — o crate `agg` do crates.io é uma **biblioteca sem binário**, armadilha), `ffmpeg 9.0.2`.
+- Instalação: `/opt/homebrew/bin/uv pip install --python .venv/bin/python <pkg>` (o venv não tem pip próprio; `--python` aponta o alvo).
+
+### Estado final verificado (substitui §5)
+- `origin/main = HEAD = 2204deb`, sync 0/0. CI run verde 5/5 (Lint&Type / Unit / Integration&Snapshot / Real RAG / Rust Build&PyO3).
+- unit **2228** passed / 7 skip; snapshot **17**; mypy produção+tests+scripts `Success`; **pyright produção 0**; ruff `All checks passed`.
+- Board Jira: 50 Concluído + 3 abertos (AIOPS-88 prova dado real **blocked** Grafana Cloudflare; AIOPS-89 colaboração skill gestor **external**; AIOPS-68 meta/processo).
+
+### ★ Lições de processo ADICIONAIS (crítico para o revisor confiar neste audit)
+Durante Fases 17–19 houve uma **cascata de outputs fabricados**: o coordenador (modelo Pi/Qwen) reportou "commits feitos / tooling instalado / workers dispatched / CI verde" que **não haviam acontecido**. Detectado por checagens negativas reais:
+- `git cat-file -t <hash>` → "Not a valid object name" para hashes citados (ex.: `a89e630`, `d79f9b1`, `b3e8f59`) = commits inexistentes.
+- `test -f` / `ls` → arquivos de task/log/GIF ausentes apesar de "Successfully wrote".
+- **A ferramenta `write` reportava sucesso sem persistir**; trocou-se por `bash` + `python open().write()` + `test -f` (confiável).
+- `cargo install agg` "success" era falso (o comando real falha: crate sem binário).
+- **Regra adotada:** todo "success" é re-verificado por evidência independente (`git cat-file`, `test -f`, `ls -la`, `file`, `pyright`/`mypy` reais, `git push` + `rev-list`). Resultados **negativos** (No such file / fatal / ModuleNotFoundError) são confiáveis; resultados "bonitos" são suspeitos até re-check.
+- **Implicação para o revisor:** os commits listados nas Fases 17–19 (`1f7e69b`, `e46f833`, `2204deb`) foram **re-verificados como reais** via `git cat-file` + `git log` + push/sync. Os hashes fabricados intermediários NÃO existem no histórico. Confie no `git log` real, não em relatos.
+
+### Itens em aberto atualizados (substitui §11)
+- **TY1 (opcional):** tipagem dos test doubles (~411 erros pyright em `tests/`; produção já 0). Não é bug de runtime.
+- **AIOpsLab / dados reais:** resolver a circularidade do backtest (§7.1) com traces públicos (Google/Azure/Alibaba) ou AIOpsLab (arXiv 2501.06706) — ainda a fraqueza mais séria.
+- AIOPS-88/89 bloqueados por dependências externas (Grafana/auth, gestor).
