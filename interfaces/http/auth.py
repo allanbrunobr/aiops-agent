@@ -17,15 +17,15 @@ montam o router isoladamente e exercitam a lógica sem o gate.
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Callable
 
 import jwt as pyjwt
 from fastapi import HTTPException, Request
 
-from auth.jwt_validator import MIN_HMAC_KEY_BYTES, validate_token
+from auth.jwt_validator import MIN_HMAC_KEY_BYTES, TokenClaims, validate_token
 
 
-def require_api_bearer(request: Request) -> Any:
+def require_api_bearer(request: Request) -> TokenClaims:
     """Exige Bearer JWT (RS256 se houver par RSA, senão HS256), aud="a2a".
 
     Raises:
@@ -59,4 +59,9 @@ def require_api_bearer(request: Request) -> Any:
         raise HTTPException(status_code=401, detail="JWT is invalid")
 
 
-__all__ = ["require_api_bearer"]
+def require_api_scope(scope: str) -> Callable[[Request], None]:
+    def check(request: Request) -> None:
+        if scope not in require_api_bearer(request).scopes:
+            raise HTTPException(status_code=403, detail=f"Required scope: {scope}")
+
+    return check

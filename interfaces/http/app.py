@@ -236,7 +236,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     # --------------------------------------------------------
     # Knowledge + Admin (F3-5: rotas antes órfãs, agora montadas)
     # --------------------------------------------------------
-    from interfaces.http.auth import require_api_bearer
+    from interfaces.http.auth import require_api_scope
     from interfaces.http.routes.admin import router as admin_router
     from interfaces.http.routes.knowledge import router as knowledge_router
     from rag.knowledge_store import KnowledgeStore
@@ -244,8 +244,10 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.state.knowledge_store = KnowledgeStore()
     # Correção pós-revisão #3: rotas de gestão exigem Bearer JWT (aud=a2a).
     # Antes eram montadas sem auth — escrita anônima + DoS via FAISS/embeddings.
-    app.include_router(knowledge_router, dependencies=[Depends(require_api_bearer)])
-    app.include_router(admin_router, dependencies=[Depends(require_api_bearer)])
+    app.include_router(
+        knowledge_router, dependencies=[Depends(require_api_scope("aiops:knowledge"))]
+    )
+    app.include_router(admin_router, dependencies=[Depends(require_api_scope("aiops:admin"))])
     log.info("knowledge_admin.routers.mounted", auth="bearer_required")
 
     # --------------------------------------------------------

@@ -17,10 +17,10 @@ from auth.jwt_validator import issue_token
 _SECRET = "knowledge-admin-test-secret-key-32bytes!"
 
 
-def _auth_headers() -> dict[str, str]:
+def _auth_headers(scope: str = "aiops:knowledge") -> dict[str, str]:
     token = issue_token(
         "admin-client",
-        ["aiops:diagnose"],
+        [scope],
         _SECRET,
         audience="a2a",
         issuer="aiops-agent",
@@ -45,6 +45,10 @@ async def test_knowledge_routes_mounted_and_functional(tmp_path):
 
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.get("/api/v1/knowledge/patterns", headers=_auth_headers("aiops:admin"))
+        assert resp.status_code == 403
+        resp = await client.post("/api/v1/admin/validate/knowledge", headers=headers)
+        assert resp.status_code == 403
         resp = await client.get("/api/v1/knowledge/patterns", headers=headers)
         assert resp.status_code == 200
         assert resp.json()["total"] == 0

@@ -12,7 +12,9 @@ o challenge armazenado e CONSOME o code.
 
 from __future__ import annotations
 
+import hashlib
 import inspect
+import secrets
 import time
 
 import pytest
@@ -26,14 +28,26 @@ from auth.token_store import InMemoryTokenStore
 SECRET = "test-secret-key-with-at-least-32-bytes!!"
 
 
+CLIENT_SECRET = secrets.token_urlsafe(32)
+CLIENT_HASH = hashlib.sha256(CLIENT_SECRET.encode()).hexdigest()
+
+
 def _make_auth_app() -> FastAPI:
     app = FastAPI()
     auth_server.configure(
         jwt_secret=SECRET,
         token_ttl=3600,
         allowed_clients=[
-            {"id": "assistant-agent", "scopes": ["aiops:diagnose", "aiops:search"]},
-            {"id": "databricks-mcp", "scopes": ["aiops:search"]},
+            {
+                "id": "assistant-agent",
+                "scopes": ["aiops:diagnose", "aiops:search"],
+                "secret_sha256": CLIENT_HASH,
+            },
+            {
+                "id": "databricks-mcp",
+                "scopes": ["aiops:search"],
+                "secret_sha256": CLIENT_HASH,
+            },
         ],
         base_url="http://testserver",
         token_store=InMemoryTokenStore(),
@@ -53,6 +67,7 @@ def _authorize(client, client_id="assistant-agent", scopes=None, verifier=None):
         "/auth/authorize",
         json={
             "client_id": client_id,
+            "client_secret": CLIENT_SECRET,
             "scopes": scopes if scopes is not None else ["aiops:diagnose"],
             "code_challenge": derive_challenge(verifier),
         },
@@ -171,6 +186,7 @@ class TestPkceTwoStepFlow:
                 "scopes": ["aiops:search"],
                 "code_challenge": "abc",
                 "code_challenge_method": "plain",
+                "client_secret": CLIENT_SECRET,
             },
         )
         assert resp.status_code == 400

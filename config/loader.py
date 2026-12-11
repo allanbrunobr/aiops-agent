@@ -193,7 +193,7 @@ class OAuthClientConfig(BaseModel):
     scopes: list[str] = []
     secret: str = ""
     # SHA-256 (hex) do segredo do cliente p/ autenticação no /auth/authorize.
-    # Vazio = cliente public (PKCE-only). Guarda o hash, nunca o segredo.
+    # Vazio = cliente não autentica via OAuth. Guarda o hash, nunca o segredo.
     secret_sha256: str = ""
 
 
