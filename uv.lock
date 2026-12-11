@@ -91,6 +91,7 @@ test = [
     { name = "anyio", extra = ["trio"] },
     { name = "pytest" },
     { name = "pytest-asyncio" },
+    { name = "pytest-cov" },
     { name = "pytest-mock" },
 ]
 unit = [
@@ -155,6 +156,7 @@ test = [
     { name = "anyio", extras = ["trio"], specifier = ">=4.15.1" },
     { name = "pytest", specifier = ">=9.1.1" },
     { name = "pytest-asyncio", specifier = ">=1.4.0" },
+    { name = "pytest-cov", specifier = ">=7.1.0" },
     { name = "pytest-mock", specifier = ">=3.17.0" },
 ]
 unit = [
@@ -173,6 +175,7 @@ unit = [
     { name = "pytest", specifier = ">=9.1.1" },
     { name = "pytest-asyncio", specifier = ">=1.4.0" },
     { name = "pytest-cov" },
+    { name = "pytest-cov", specifier = ">=7.1.0" },
     { name = "pytest-mock", specifier = ">=3.17.0" },
     { name = "python-dotenv" },
     { name = "requests" },

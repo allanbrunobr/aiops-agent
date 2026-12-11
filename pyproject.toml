@@ -49,6 +49,7 @@ unit = [
     "slack-sdk", "aiohttp", "mcp",
 ]
 test = [
+    "pytest-cov>=7.1.0",
     "pytest>=9.1.1",
     "pytest-mock>=3.17.0",
     "pytest-asyncio>=1.4.0",
@@ -115,6 +116,11 @@ module = [
     "interfaces.demo", "interfaces.demo.*",
 ]
 ignore_errors = false
+
+[tool.coverage.run]
+branch = true
+source = ["."]
+omit = ["tests/*", "scripts/*", "docs/*", "rust/*", "build/*", ".venv/*", ".*/**", "infra/test_*.py", "infra/benchmark_*.py", "infra/slack-mock/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

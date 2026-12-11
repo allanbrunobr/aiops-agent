@@ -22,7 +22,7 @@ case "$job" in
     pytest tests/ -m unit --ignore=tests/rust --cov --cov-report=term-missing ;;
   integration)
     sync --group test
-    pytest tests/ -m '(integration or snapshot) and not real_rag' ;;
+    pytest tests/ -m '(integration or snapshot) and not real_rag' --cov ;;
   real-rag)
     sync --group test
     pytest tests/ -m real_rag ;;
@@ -34,6 +34,6 @@ case "$job" in
     maturin build --locked --manifest-path rust/Cargo.toml --release -o "$tmp/dist"
     uv pip install --python "$UV_PROJECT_ENVIRONMENT/bin/python" --no-deps "$tmp"/dist/*.whl
     python -c 'import _aiops_rust'
-    python -m pytest tests/ -m 'not real_rag' ;;
+    python -m pytest tests/ -m 'not real_rag' --cov --cov-fail-under=80 ;;
   *) echo "usage: $0 [lint|unit|integration|real-rag|rust|all]" >&2; exit 2 ;;
 esac
