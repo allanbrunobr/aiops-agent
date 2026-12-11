@@ -4,26 +4,15 @@
 
 ### Prerequisites
 
-- Python 3.12+
-- Virtual environment setup:
+- Python 3.12 and [uv](https://docs.astral.sh/uv/). From the repository root:
   ```bash
-  python3.12 -m venv .venv
-  .venv/bin/pip install -r requirements.txt
-  # ou, com uv (venvs uv não incluem pip):
-  uv venv --python 3.12 .venv
-  uv pip install --python .venv/bin/python -r requirements.txt
+  uv sync --frozen --no-install-project --group dev --group test
+  source .venv/bin/activate
   ```
-- Dev tools (ruff, mypy, pytest-cov — `[dependency-groups]` no `pyproject.toml`):
-  ```bash
-  uv pip install --python .venv/bin/python --group dev
-  # ou: pip install --group dev   (pip 25.1+)
-  ```
-  or, with [uv](https://docs.astral.sh/uv/) and the lockfile: `uv sync --frozen --no-install-project --group test`
-  (`--no-install-project`: installing the project itself builds the optional Rust extension; use
-  `scripts/build_rust.sh` for that).
-  Dependencies are declared in `pyproject.toml` (`[project].dependencies` plus the `test` and
-  `build` groups); `requirements.txt` mirrors them for CI, and `tests/test_packaging_consistency.py`
-  fails if the two diverge. After changing dependencies, run `uv lock`.
+  For unit tests without ML, use `--only-group unit` instead of `--group dev --group test`.
+  `--no-install-project` skips the optional Rust build. Add `--group build` for maturin.
+  `requirements.txt` mirrors runtime dependencies only. After editing dependencies in
+  `pyproject.toml`, regenerate `uv.lock` with `uv lock`.
 - Copy `.env.example` to `.env.local` and add your `ANTHROPIC_API_KEY` (required for full LLM mode only). The CLI, the demo and the webhook server load `.env.local` (then `.env`) from the repository root.
 
 ### Project Structure

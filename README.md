@@ -449,7 +449,11 @@ cargo test --manifest-path rust/Cargo.toml
 
 ## Tests and CI
 
+Test tools are separate from runtime dependencies. From the repository root:
+
 ```bash
+uv sync --frozen --no-install-project --group test
+source .venv/bin/activate
 python -m pytest tests/                                # full suite
 python -m pytest tests/ -m unit                        # unit tests (no ML, no API)
 python -m pytest tests/ -m "integration or snapshot"   # integration and snapshot tests

@@ -11,8 +11,7 @@ name = "aiops-rust"
 version = "0.1.0"
 description = "AIOps incident agent: diagnosis, safety-gated mitigation and postmortems"
 requires-python = ">=3.12,<3.13"
-# Runtime. requirements.txt (instalado pelo CI) = dependencies + todos os
-# dependency-groups; tests/test_packaging_consistency.py barra divergência.
+# Runtime only; requirements.txt mirrors this list for pip users.
 dependencies = [
     "anthropic>=1.15.0",
     "drain3>=0.9.11",
@@ -41,6 +40,14 @@ dependencies = [
 ]
 
 [dependency-groups]
+# Unit tests exercise the adapters without installing the ML stack. All runtime
+# packages here share the versions resolved for [project].dependencies.
+unit = [
+    { include-group = "test" }, "pytest-cov", "pydantic-settings[yaml]",
+    "structlog", "fastapi", "httpx", "PyJWT", "cryptography", "python-dotenv",
+    "rich", "numpy", "drain3", "anthropic", "databricks-sdk", "requests",
+    "slack-sdk", "aiohttp", "mcp",
+]
 test = [
     "pytest>=9.1.1",
     "pytest-mock>=3.17.0",
@@ -55,6 +62,9 @@ dev = [
     "mypy>=2.4.1",
     "pytest-cov>=7.1.0",
 ]
+
+[tool.uv]
+default-groups = []
 
 [tool.maturin]
 module-name = "_aiops_rust"

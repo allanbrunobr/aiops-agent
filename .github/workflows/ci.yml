@@ -17,10 +17,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: ./.github/actions/python-env
         with:
-          python-version: '3.12'
-      - run: pip install 'ruff==0.17.5' 'mypy>=2.4.1'
+          groups: --only-group dev
       - run: ruff check . && ruff format --check .
       - run: mypy domain application core pipeline safety data agents tools rag auth interfaces/http interfaces/mcp interfaces/cli validation app interfaces/demo
 
@@ -28,20 +27,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: ./.github/actions/python-env
         with:
-          python-version: '3.12'
-      - run: pip install -r requirements.txt
+          groups: --only-group unit
       - run: pytest tests/ -m unit --ignore=tests/rust --cov --cov-report=term-missing
 
   integration-tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: ./.github/actions/python-env
         with:
-          python-version: '3.12'
-      - run: pip install -r requirements.txt
+          groups: --group test
       - run: pytest tests/ -m '(integration or snapshot) and not real_rag'
 
   real-rag:
@@ -49,14 +46,13 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: ./.github/actions/python-env
         with:
-          python-version: '3.12'
+          groups: --group test
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/huggingface
           key: hf-${{ hashFiles('uv.lock') }}-v1
-      - run: pip install -r requirements.txt
       - run: pytest tests/ -m real_rag
 
   rust-build:
@@ -64,9 +60,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: ./.github/actions/python-env
         with:
-          python-version: '3.12'
+          groups: --group test --group build
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: stable
@@ -78,11 +74,10 @@ jobs:
             ~/.cargo/git
             rust/target
           key: cargo-${{ hashFiles('rust/Cargo.lock') }}
-      - run: pip install -r requirements.txt
       - run: cargo fmt --manifest-path rust/Cargo.toml --check
       - run: cargo clippy --locked --manifest-path rust/Cargo.toml --all-targets -- -D warnings
       - run: cargo test --locked --manifest-path rust/Cargo.toml
-      - run: maturin build --locked --manifest-path rust/Cargo.toml --release -o dist && pip install --no-deps dist/*.whl
+      - run: maturin build --locked --manifest-path rust/Cargo.toml --release -o dist && uv pip install --no-deps dist/*.whl
       - run: python -c 'import _aiops_rust' && python -m pytest tests/ -m 'not real_rag'
 
   security:

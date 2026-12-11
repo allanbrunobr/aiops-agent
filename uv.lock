@@ -93,6 +93,29 @@ test = [
     { name = "pytest-asyncio" },
     { name = "pytest-mock" },
 ]
+unit = [
+    { name = "aiohttp" },
+    { name = "anthropic" },
+    { name = "anyio", extra = ["trio"] },
+    { name = "cryptography" },
+    { name = "databricks-sdk" },
+    { name = "drain3" },
+    { name = "fastapi" },
+    { name = "httpx" },
+    { name = "mcp" },
+    { name = "numpy" },
+    { name = "pydantic-settings", extra = ["yaml"] },
+    { name = "pyjwt" },
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+    { name = "pytest-cov" },
+    { name = "pytest-mock" },
+    { name = "python-dotenv" },
+    { name = "requests" },
+    { name = "rich" },
+    { name = "slack-sdk" },
+    { name = "structlog" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -133,6 +156,29 @@ test = [
     { name = "pytest", specifier = ">=9.1.1" },
     { name = "pytest-asyncio", specifier = ">=1.4.0" },
     { name = "pytest-mock", specifier = ">=3.17.0" },
+]
+unit = [
+    { name = "aiohttp" },
+    { name = "anthropic" },
+    { name = "anyio", extras = ["trio"], specifier = ">=4.15.1" },
+    { name = "cryptography" },
+    { name = "databricks-sdk" },
+    { name = "drain3" },
+    { name = "fastapi" },
+    { name = "httpx" },
+    { name = "mcp" },
+    { name = "numpy" },
+    { name = "pydantic-settings", extras = ["yaml"] },
+    { name = "pyjwt" },
+    { name = "pytest", specifier = ">=9.1.1" },
+    { name = "pytest-asyncio", specifier = ">=1.4.0" },
+    { name = "pytest-cov" },
+    { name = "pytest-mock", specifier = ">=3.17.0" },
+    { name = "python-dotenv" },
+    { name = "requests" },
+    { name = "rich" },
+    { name = "slack-sdk" },
+    { name = "structlog" },
 ]
 
 [[package]]

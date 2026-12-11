@@ -337,7 +337,11 @@ cargo test --manifest-path rust/Cargo.toml
 
 ## Testes e CI
 
+As ferramentas de teste não fazem parte das dependências de runtime. Na raiz do repositório:
+
 ```bash
+uv sync --frozen --no-install-project --group test
+source .venv/bin/activate
 python -m pytest tests/                                # suíte completa
 python -m pytest tests/ -m unit                        # unitários (sem ML, sem API)
 python -m pytest tests/ -m "integration or snapshot"   # integração e snapshot
