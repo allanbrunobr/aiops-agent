@@ -74,7 +74,9 @@ def _parse_line(ts_ns: str, line: str, stream: dict) -> LogEntry:
             message = str(obj.get("msg") or obj.get("message") or line)
     except ValueError:
         obj = None  # plain-text line: keep the raw line as message
-    return LogEntry(timestamp=ts, level=level or "INFO", service=service, message=message)
+    return LogEntry(
+        timestamp=ts, level=level or "INFO", service=service, message=message
+    )
 
 
 def fetch_loki_telemetry(
@@ -85,7 +87,9 @@ def fetch_loki_telemetry(
     limit: int = DEFAULT_LIMIT,
     timeout_s: float = 10.0,
 ) -> LokiTelemetry:
-    base = (base_url or os.environ.get("AIOPS_LOKI_URL") or DEFAULT_LOKI_URL).rstrip("/")
+    base = (base_url or os.environ.get("AIOPS_LOKI_URL") or DEFAULT_LOKI_URL).rstrip(
+        "/"
+    )
     window = window_s or int(os.environ.get("AIOPS_LOKI_WINDOW_S", DEFAULT_WINDOW_S))
     selector = build_selector(alert)
     end_ns = time.time_ns()

@@ -111,7 +111,9 @@ def handle_catalog(req_id: int) -> None:
 def produce_invoice(req_id: int) -> str:
     cents = random.randint(100, 99999)
     # BUG (r3): amount formatted as pt-BR string instead of a number.
-    amount = f"{cents // 100},{cents % 100:02d}" if random.random() < 0.4 else cents / 100
+    amount = (
+        f"{cents // 100},{cents % 100:02d}" if random.random() < 0.4 else cents / 100
+    )
     return json.dumps({"invoice_id": req_id, "amount": amount, "currency": "BRL"})
 
 
@@ -119,7 +121,9 @@ def consume_invoice(payload: str) -> None:
     try:
         data = json.loads(payload)
     except ValueError as exc:
-        raise TypeError(f"failed to deserialize invoice payload: invalid JSON ({exc})") from exc
+        raise TypeError(
+            f"failed to deserialize invoice payload: invalid JSON ({exc})"
+        ) from exc
     if not isinstance(data.get("amount"), (int, float)):
         raise TypeError(
             "failed to deserialize invoice payload: schema validation failed: "
@@ -146,7 +150,10 @@ def main() -> None:
         t0 = time.time()
         try:
             handler(req_id)
-            log("INFO", f"{PATHS[BUG]} request {req_id} 200 in {int((time.time() - t0) * 1000)}ms")
+            log(
+                "INFO",
+                f"{PATHS[BUG]} request {req_id} 200 in {int((time.time() - t0) * 1000)}ms",
+            )
         except ValueError as exc:
             log("WARN", f"{PATHS[BUG]} request {req_id} 400: {exc}")
         except Exception as exc:  # the bug surfaces here
