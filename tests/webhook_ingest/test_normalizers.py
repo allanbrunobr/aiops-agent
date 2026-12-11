@@ -71,6 +71,29 @@ def test_pagerduty_hmac_missing_secret():
     assert normalizer.validate_auth(headers, b"body", creds) is False
 
 
+@pytest.mark.parametrize(
+    ("normalizer", "key", "headers"),
+    [
+        (GrafanaNormalizer(), "GRAFANA_WEBHOOK_TOKEN", {"authorization": "Bearer "}),
+        (
+            DatabricksNormalizer(),
+            "DATABRICKS_WEBHOOK_TOKEN",
+            {"authorization": "Bearer "},
+        ),
+        (
+            PagerDutyNormalizer(),
+            "PAGERDUTY_WEBHOOK_SECRET",
+            {"x-pagerduty-signature": "v1=unused"},
+        ),
+    ],
+)
+def test_empty_credential_is_not_used(normalizer, key, headers, monkeypatch):
+    monkeypatch.setattr(
+        hmac, "new", lambda *a, **kw: pytest.fail("empty HMAC key used")
+    )
+    assert not normalizer.validate_auth(headers, b"", MockCredentials({key: ""}))
+
+
 def test_pagerduty_normalize():
     """AC1: PagerDuty normalize produz NormalizedAlert valido."""
     normalizer = PagerDutyNormalizer()

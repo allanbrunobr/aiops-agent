@@ -73,7 +73,7 @@ class GrafanaNormalizer(AlertNormalizer):
         received_token = auth_header[7:]  # Remove "Bearer "
         expected_token = credentials.get(GRAFANA_AUTH_TOKEN_KEY)
 
-        if expected_token is None:
+        if not expected_token:
             log.error("grafana.auth_failed", reason="auth token not configured")
             return False
 

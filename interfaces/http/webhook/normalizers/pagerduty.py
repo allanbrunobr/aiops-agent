@@ -59,7 +59,7 @@ class PagerDutyNormalizer(AlertNormalizer):
             return False
 
         secret = credentials.get(PAGERDUTY_HMAC_SECRET_KEY)
-        if secret is None:
+        if not secret:
             log.error("pagerduty.auth_failed", reason="HMAC secret not configured")
             return False
 
