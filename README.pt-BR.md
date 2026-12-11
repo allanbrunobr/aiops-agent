@@ -182,7 +182,31 @@ python main.py [opções]
 | `0` | Pipeline concluído sem regressão e sem ação aguardando aprovação. Sem medição de saúde pós-ação, o TNR fica `not_verified`, não sucesso |
 | `1` | Argumento inválido, ou erro irrecuperável em algum estágio |
 | `2` | Regressão detectada pelo TNR (saúde pós-ação medida pior que a pré-ação) |
-| `3` | Ação bloqueada pela camada de segurança (requer aprovação humana) |
+| `3` | `AWAITING_APPROVAL`: há uma proposta não verificada ou a política exige revisão humana |
+
+`RESOLVED` significa que não há ação pendente: não houve incidente, o TNR mediu sucesso ou a política aprovou automaticamente uma ação de leitura. TNR simulado não comprova uma correção. Uma regressão ou falha de verificação termina em `FAILED`. Veja a [matriz de estados e códigos](docs/exit-codes.md).
+
+### Vigia Barato: monitoramento contínuo
+
+O vigia acompanha métricas sem chamar o LLM a cada amostra. Quando prevê saturação, aciona o diagnóstico V1 e propõe uma mitigação; não executa mudanças na infraestrutura. Para reproduzir a demo HPA ou monitorar um CSV próprio:
+
+```bash
+python scripts/run_continuous_demo.py --seed 42
+python main.py --monitor --source csv://path/to/metrics.csv --ticks 5 --no-llm
+```
+
+No modo `--monitor`, `0` indica que não houve escalada; `3`, que houve uma proposta para revisão; `1`, erro. Consulte o [guia de fontes e perfis](docs/continuous-monitor.md) e os [limites do backtest](docs/vigia-barato-backtest.md).
+
+### Feedback humano sobre mitigações
+
+Registre a avaliação de uma habilidade existente, sem executar novamente o pipeline:
+
+```bash
+python main.py --feedback-skill seed-connection-pool \
+  --feedback-incident INC-123 --feedback-decision rejected
+```
+
+`approved` e `rejected` atualizam a pontuação de utilidade para o próximo diagnóstico. Esse feedback não aprova a execução nem substitui uma medição de saúde. Veja [como a decisão afeta o ranking](docs/human-feedback-loop.md).
 
 ---
 
