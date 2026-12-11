@@ -1,8 +1,8 @@
 """AIOPS-110 — heurística do modo --no-llm: deadlock, retry storm e fd leak.
 
-Unit, sem rede, sem LLM. Os casos reais vêm de ``tests/fixtures/aiops_110/``
-(reconstruídos das strings que os bugs do AIOPS-108/109 emitiram; ver
-SOURCES.txt). Os casos genéricos usam outra redação e outros serviços, para a
+Unit, sem rede, sem LLM. Os casos do 108/109 vêm de ``tests/fixtures/aiops_110/``.
+São fixtures RECONSTRUÍDAS (não são o export bruto do Loki, que não existe), com as
+strings exatas que os bugs emitiram; ver SOURCES.txt. Os casos genéricos usam outra redação e outros serviços, para a
 regra não casar o serviço de brinquedo.
 """
 
@@ -11,6 +11,7 @@ from __future__ import annotations
 import datetime
 import io
 import json
+import re
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -69,15 +70,16 @@ def _rows(svc: str, n_info: int, errors: list[tuple[str, str]]):
     return rows
 
 
-# ------------------------------------------------- casos reais do AIOPS-109
+# ---------------------- AIOPS-109, fixtures reconstruídas (strings dos bugs)
 @pytest.mark.unit
-class TestAiops109Real:
+class TestAiops109Reconstructed:
     def test_r1_deadlock(self) -> None:
         d = _diagnose(_load("aiops109_r1_deadlock.jsonl"))
         assert _has(d["root_cause"], DEADLOCK), d["root_cause"]
         assert "toy-ledger" in d["root_cause"]
         assert d["affected_services"][0] == "toy-ledger"
-        assert d["confidence"] == "medium"
+        # deadlock composto (timeout esperando fila, sem palavra "lock"): low
+        assert d["confidence"] == "low"
 
     def test_r2_retry_storm(self) -> None:
         d = _diagnose(_load("aiops109_r2_retry_storm.jsonl"))
@@ -96,7 +98,7 @@ class TestAiops109Real:
         assert d["evidence"], "fd leak precisa citar evidência"
 
 
-# -------------------------------------- regressão: casos reais do AIOPS-108
+# --------------- regressão: AIOPS-108, fixtures reconstruídas (strings dos bugs)
 @pytest.mark.unit
 class TestAiops108Regression:
     """Mesmo texto de causa e mesma confiança que os rascunhos do 108."""
@@ -205,6 +207,67 @@ class TestGenericWording:
         assert _has(d["root_cause"], FD_LEAK), d["root_cause"]
         assert "gateway" in d["root_cause"]
 
+    def test_composite_deadlock_worker_backlog(self) -> None:
+        """P1-1: deadlock composto com outra redação (sem a palavra lock)."""
+        d = _diagnose(
+            _entries(
+                _rows(
+                    "batch-runner",
+                    10,
+                    [
+                        (
+                            "ERROR",
+                            f"job {i} timed out after 30s waiting for worker "
+                            f"(backlog={100 + i})",
+                        )
+                        for i in range(10)
+                    ],
+                )
+            )
+        )
+        assert _has(d["root_cause"], DEADLOCK), d["root_cause"]
+        assert "batch-runner" in d["root_cause"]
+        assert d["confidence"] == "low"
+
+    def test_composite_deadlock_free_worker_pending(self) -> None:
+        """P1-1: "a free worker thread" + "N tasks pending" (redação de executor)."""
+        d = _diagnose(
+            _entries(
+                _rows(
+                    "render-svc",
+                    10,
+                    [
+                        (
+                            "ERROR",
+                            f"Timeout waiting for a free worker thread after 15s; "
+                            f"{80 + i} tasks pending in executor",
+                        )
+                        for i in range(10)
+                    ],
+                )
+            )
+        )
+        assert _has(d["root_cause"], DEADLOCK), d["root_cause"]
+        assert "render-svc" in d["root_cause"]
+        assert d["confidence"] == "low"
+
+    def test_storm_with_high_delay_wording_still_storm(self) -> None:
+        """ "high delay" não é backoff: não pode excluir o storm."""
+        errors = []
+        for i in range(6):
+            for k in range(2, 6):
+                errors.append(
+                    (
+                        "WARN",
+                        f"quote-api returned 503 (high delay), retrying attempt {k}/5",
+                    )
+                )
+            errors.append(
+                ("ERROR", f"quote {i} failed after 5 attempts (last status 503)")
+            )
+        d = _diagnose(_entries(_rows("pricing-edge", 10, errors)))
+        assert _has(d["root_cause"], RETRY_STORM), d["root_cause"]
+
     def test_node_emfile(self) -> None:
         d = _diagnose(
             _entries(
@@ -308,6 +371,102 @@ class TestNegatives:
         )
         assert not _has(d["root_cause"], RETRY_STORM), d["root_cause"]
 
+    def test_many_503_with_backoff_is_not_storm(self) -> None:
+        """P2-1: >= 10 linhas de 503 COM backoff no incidente não é storm."""
+        errors = []
+        for i in range(12):
+            for k in range(1, 4):
+                errors.append(
+                    (
+                        "WARN",
+                        f"503 from inventory, retrying in {200 * 2**k}ms (attempt "
+                        f"{k}/5, exponential backoff with jitter)",
+                    )
+                )
+            errors.append(
+                ("ERROR", f"sync {i} failed after 5 attempts (last status 503)")
+            )
+        d = _diagnose(_entries(_rows("stock-sync", 20, errors)))
+        assert not _has(d["root_cause"], RETRY_STORM), d["root_cause"]
+
+    def test_503_no_retry_is_not_storm(self) -> None:
+        """P2-2: "no retry" é negação, não retry."""
+        d = _diagnose(
+            _entries(
+                _rows(
+                    "notify",
+                    10,
+                    [
+                        ("ERROR", f"push {i} rejected by provider: 503, no retry")
+                        for i in range(12)
+                    ],
+                )
+            )
+        )
+        assert not _has(d["root_cause"], RETRY_STORM), d["root_cause"]
+
+    def test_503_single_attempt_is_not_storm(self) -> None:
+        """P2-2: "after 1 attempt" não é retry repetido (N >= 3)."""
+        d = _diagnose(
+            _entries(
+                _rows(
+                    "mailer",
+                    10,
+                    [
+                        ("ERROR", f"send {i} failed after 1 attempt (status 503)")
+                        for i in range(12)
+                    ],
+                )
+            )
+        )
+        assert not _has(d["root_cause"], RETRY_STORM), d["root_cause"]
+
+    def test_503_two_attempts_is_not_storm(self) -> None:
+        """P2-2: N < 3 tentativas por requisição não é storm."""
+        d = _diagnose(
+            _entries(
+                _rows(
+                    "geo",
+                    10,
+                    [
+                        ("ERROR", f"lookup {i} failed after 2 attempts (status 503)")
+                        for i in range(12)
+                    ],
+                )
+            )
+        )
+        assert not _has(d["root_cause"], RETRY_STORM), d["root_cause"]
+
+    def test_block_and_clock_timeout_are_not_deadlock(self) -> None:
+        """P2-3: "block timeout" / "clock timeout" não são "lock timeout"."""
+        d = _diagnose(
+            _entries(
+                _rows(
+                    "storage",
+                    10,
+                    [
+                        ("ERROR", f"block timeout while reading chunk {i} from disk")
+                        for i in range(8)
+                    ]
+                    + [
+                        ("ERROR", f"ntp clock timeout on sync round {i}")
+                        for i in range(8)
+                    ],
+                )
+            )
+        )
+        assert not _has(d["root_cause"], DEADLOCK), d["root_cause"]
+
+    def test_nofile_config_line_is_not_fd_leak(self) -> None:
+        """P2-3: "nofile" sem contexto de limite atingido não basta."""
+        rows = [("WARN", "loader", "startup: ulimit nofile=1024 configured")] * 5
+        rows += [
+            ("ERROR", "loader", f"batch {i} failed: invalid header in csv")
+            for i in range(8)
+        ]
+        d = _diagnose(_entries(rows))
+        assert not _has(d["root_cause"], FD_LEAK), d["root_cause"]
+
     def test_file_not_found_is_not_fd_leak(self) -> None:
         d = _diagnose(
             _entries(
@@ -386,6 +545,22 @@ def test_rules_do_not_hardcode_toy_strings() -> None:
 
     import agents.diagnoser as mod
 
-    src = inspect.getsource(mod).lower()
-    for token in ("toy-", "toy_", "ledger", "checkout", "rp-", "tx-", "co-"):
-        assert token not in src, f"regra casa string de brinquedo: {token!r}"
+    hits = _toy_tokens(inspect.getsource(mod))
+    assert not hits, f"regra casa string de brinquedo: {hits!r}"
+
+
+# Prefixos de id do brinquedo só contam seguidos de dígito, \d, <*>, { ou N.
+_TOY_RE = re.compile(
+    r"\btoy[-_]|\bledger\b|\bcheckout\b|\b(?:rp|tx|co)-(?:\d|\\d|<|\{|n\b)",
+    re.IGNORECASE,
+)
+
+
+def _toy_tokens(src: str) -> list[str]:
+    return _TOY_RE.findall(src)
+
+
+@pytest.mark.unit
+def test_toy_scan_ignores_ordinary_words() -> None:
+    assert _toy_tokens("co-located pods; co-owner; tx-power; rp-ish") == []
+    assert _toy_tokens(r'r"co-\d+"') and _toy_tokens("tx-42") and _toy_tokens("toy-x")
