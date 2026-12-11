@@ -17,7 +17,9 @@ from concurrent.futures import TimeoutError as FutureTimeout
 import pytest
 
 HERE = pathlib.Path(__file__).resolve().parent
-_spec = importlib.util.spec_from_file_location("toy_service_109", HERE / "toy_service.py")
+_spec = importlib.util.spec_from_file_location(
+    "toy_service_109", HERE / "toy_service.py"
+)
 assert _spec and _spec.loader
 toy = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(toy)
@@ -97,7 +99,9 @@ def test_r2_retries_immediately_and_amplifies_calls():
     assert pricing.attempts == 1 + toy.MAX_ATTEMPTS
     assert len(cap.levels("WARN")) == toy.MAX_ATTEMPTS - 1
     (err,) = cap.levels("ERROR")
-    assert "co-2" in err and f"after {toy.MAX_ATTEMPTS} attempts" in err and "503" in err
+    assert (
+        "co-2" in err and f"after {toy.MAX_ATTEMPTS} attempts" in err and "503" in err
+    )
     assert len(cap.levels("INFO")) == 1
 
 
@@ -125,8 +129,18 @@ print(errs[0] if errs else "")
 
 def test_r3_unclosed_files_hit_emfile(tmp_path):
     out = subprocess.run(
-        [sys.executable, "-I", "-c", _R3_CHILD, str(HERE / "toy_service.py"), str(tmp_path)],
-        capture_output=True, text=True, timeout=30, check=True,
+        [
+            sys.executable,
+            "-I",
+            "-c",
+            _R3_CHILD,
+            str(HERE / "toy_service.py"),
+            str(tmp_path),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=True,
     ).stdout.splitlines()
     ok, recent, errs = map(int, out[0].split())
     assert 0 < ok < 64 and recent == ok and errs == 100 - ok

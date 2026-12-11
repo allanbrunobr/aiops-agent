@@ -66,7 +66,11 @@ class Shipper:
             {
                 "streams": [
                     {
-                        "stream": {"service": self.service, "round": self.round, "level": lvl},
+                        "stream": {
+                            "service": self.service,
+                            "round": self.round,
+                            "level": lvl,
+                        },
                         "values": vals,
                     }
                     for lvl, vals in streams.items()
@@ -75,7 +79,9 @@ class Shipper:
         )
         try:
             self.conn.request(
-                "POST", "/loki/api/v1/push", body=body,
+                "POST",
+                "/loki/api/v1/push",
+                body=body,
                 headers={"Content-Type": "application/json"},
             )
             self.conn.getresponse().read()
@@ -136,7 +142,10 @@ def handle_transfer(ledger: Ledger, tx: int, log, wait_s: float = 2.0) -> bool:
             f"{wait_s:.1f}s waiting for result (queue depth={ledger.q.qsize()})",
         )
         return False
-    log("INFO", f"POST /transfers tx-{tx} {src}->{dst} amount={amount} committed in {ms}ms")
+    log(
+        "INFO",
+        f"POST /transfers tx-{tx} {src}->{dst} amount={amount} committed in {ms}ms",
+    )
     return True
 
 
@@ -178,7 +187,9 @@ class PricingDependency:
         with self.lock:
             self.attempts += 1
         if not self.sem.acquire(blocking=False):
-            raise Overloaded(f"503 overloaded (in_flight={self.capacity}/{self.capacity})")
+            raise Overloaded(
+                f"503 overloaded (in_flight={self.capacity}/{self.capacity})"
+            )
         try:
             with self.lock:
                 self.in_flight += 1
@@ -203,7 +214,10 @@ def handle_checkout(pricing: PricingDependency, co: int, log) -> bool:
         except Overloaded as exc:
             last = str(exc)
             if attempt < MAX_ATTEMPTS:
-                log("WARN", f"pricing call rejected: {last}, retrying attempt {attempt + 1}/{MAX_ATTEMPTS}")
+                log(
+                    "WARN",
+                    f"pricing call rejected: {last}, retrying attempt {attempt + 1}/{MAX_ATTEMPTS}",
+                )
                 # BUG (r2): retry immediately: no backoff, no jitter, no retry budget.
                 continue
             break
@@ -262,9 +276,14 @@ def write_report(rp: int, out_dir: str) -> tuple[int, OSError | None]:
 def handle_report(rp: int, out_dir: str, log) -> bool:
     size, exc = write_report(rp, out_dir)
     if exc is not None:
-        log("ERROR", f"POST /reports rp-{rp} 500: failed to write report rp-{rp}: {exc}")
+        log(
+            "ERROR", f"POST /reports rp-{rp} 500: failed to write report rp-{rp}: {exc}"
+        )
         return False
-    log("INFO", f"POST /reports rp-{rp} 201: report rp-{rp} written to {out_dir}/rp-{rp}.json ({size} bytes)")
+    log(
+        "INFO",
+        f"POST /reports rp-{rp} 201: report rp-{rp} written to {out_dir}/rp-{rp}.json ({size} bytes)",
+    )
     return True
 
 
@@ -298,7 +317,9 @@ def _flush_loop(flush, t_end: float) -> None:
 def main() -> None:
     shipper = Shipper(SERVICE, BUG, LOKI)
     shipper.log("INFO", f"{SERVICE} starting (round {BUG})")
-    {"r1": run_r1, "r2": run_r2, "r3": run_r3}[BUG](shipper.log, shipper.flush, DURATION_S)
+    {"r1": run_r1, "r2": run_r2, "r3": run_r3}[BUG](
+        shipper.log, shipper.flush, DURATION_S
+    )
 
 
 if __name__ == "__main__":
