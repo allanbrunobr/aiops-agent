@@ -33,12 +33,17 @@ def write_card_draft(
     out = Path(draft_dir)
     out.mkdir(parents=True, exist_ok=True)
     now = datetime.now(timezone.utc)
-    path = out / f"{now.strftime('%Y%m%dT%H%M%SZ')}-{_slug(alert.title)}-{alert.correlation_id}.md"
+    path = (
+        out
+        / f"{now.strftime('%Y%m%dT%H%M%SZ')}-{_slug(alert.title)}-{alert.correlation_id}.md"
+    )
 
     evidence = diagnosis.get("evidence") or []
     affected = diagnosis.get("affected_services") or []
     tags = alert.tags or {}
-    labels = "\n".join(f"  - `{k}`: `{v}`" for k, v in sorted(tags.items())) or "  - (none)"
+    labels = (
+        "\n".join(f"  - `{k}`: `{v}`" for k, v in sorted(tags.items())) or "  - (none)"
+    )
     ev_lines = "\n".join(f"- {e}" for e in evidence) or "- (no evidence returned)"
 
     is_real = telemetry_source.startswith("loki:")
@@ -58,7 +63,7 @@ def write_card_draft(
         )
         simulated = f"- logs/metricas/traces: gerados pelo cenario `{telemetry_source}` (nao vem do Grafana)."
 
-    body = f"""# [DRAFT] {alert.title} — {alert.service or 'unknown service'}
+    body = f"""# [DRAFT] {alert.title} — {alert.service or "unknown service"}
 
 > RASCUNHO LOCAL gerado pelo aiops-agent (modo no-llm). Nao e card real; nada
 > foi enviado ao Jira/Slack. Telemetria: **{kind}** (`{telemetry_source}`).
@@ -67,18 +72,18 @@ def write_card_draft(
 - correlation_id: `{alert.correlation_id}`
 - fonte: `{alert.source}` / source_id `{alert.source_id}`
 - severidade: `{alert.severity}`
-- startsAt: `{alert.timestamp.isoformat() if alert.timestamp else ''}`
+- startsAt: `{alert.timestamp.isoformat() if alert.timestamp else ""}`
 - recebido (UTC): `{now.isoformat()}`
-- descricao: {alert.description or '(none)'}
+- descricao: {alert.description or "(none)"}
 - labels:
 {labels}
 
 ## Causa raiz diagnosticada
-**{diagnosis.get('root_cause', '(none)')}**
+**{diagnosis.get("root_cause", "(none)")}**
 
-- confianca: `{diagnosis.get('confidence', 'n/a')}`
-- servicos afetados: {', '.join(affected) or '(none)'}
-- versao deployada detectada: `{diagnosis.get('deployed_version', 'n/a')}`
+- confianca: `{diagnosis.get("confidence", "n/a")}`
+- servicos afetados: {", ".join(affected) or "(none)"}
+- versao deployada detectada: `{diagnosis.get("deployed_version", "n/a")}`
 - safety verdict: `{safety_verdict}`
 - duracao do pipeline: `{duration_ms} ms`
 

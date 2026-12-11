@@ -80,4 +80,6 @@ def resolve_telemetry(alert: NormalizedAlert) -> TelemetryFixture:
         seed = DEFAULT_SEED
 
     incident = get_scenario(scenario)(seed)
-    return TelemetryFixture(incident=incident, scenario=scenario, seed=seed, reason=reason)
+    return TelemetryFixture(
+        incident=incident, scenario=scenario, seed=seed, reason=reason
+    )
