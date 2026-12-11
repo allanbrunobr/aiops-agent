@@ -725,7 +725,10 @@ async def handle_diagnose_incident(
                 }
             },
         )
-        pipeline = build_pipeline(getattr(engine, "config", None) or AppConfig())
+        pipeline = build_pipeline(
+            getattr(engine, "config", None) or AppConfig(),
+            telemetry=getattr(engine, "telemetry", None),
+        )
         # engine.run é síncrono (nodes com LLM): fora do event loop (4B-04).
         result = await asyncio.to_thread(
             cast("BlueprintEngine", engine).run, pipeline, state

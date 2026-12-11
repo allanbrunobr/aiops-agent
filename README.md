@@ -425,13 +425,13 @@ HTTP app (health, A2A, OAuth server and, when `mcp.enabled: true` with `transpor
 python -m interfaces.http                      # --host, --port, --config
 ```
 
-A2A requires a Bearer JWT, and the OAuth server is mounted only when a signing key is configured (see [`SECURITY.md`](SECURITY.md)). MCP over SSE is off by default; when enabled, its default `auth_method` is `header`. The accuracy, metrics, knowledge and admin routers in `interfaces/http/` are **not** mounted.
+A2A requires a Bearer JWT, and the OAuth server is mounted only when a signing key is configured (see [`SECURITY.md`](SECURITY.md)). MCP over SSE is off by default; when enabled, its default `auth_method` is `header`. Knowledge routes require the `aiops:knowledge` scope; admin routes and agent metrics require `aiops:admin`. The accuracy and pipeline-history routers are not mounted.
 
 ### Agent self-telemetry
 
-`AgentTelemetry` (`core/agent_telemetry.py`) counts the agent's own activity: LLM calls, input/output tokens, latency (p50/p90/p99) and escalations. It is fed by `CountingLLMClient` (tokens and latency of each call, `adapters/llm/counting_client.py`) and by the escalation hook. The HTTP router `interfaces/http/api/metrics.py` exposes it at `GET /api/v1/metrics/agent` (JSON) and `GET /api/v1/metrics/agent/prometheus` (Prometheus text format).
+`AgentTelemetry` (`core/agent_telemetry.py`) counts the agent's own activity: LLM calls, input/output tokens, latency (p50/p90/p99) and escalations. The HTTP app shares one collector with its A2A and MCP diagnosis pipelines. `GET /metrics` returns Prometheus text; `GET /api/v1/metrics/agent` returns JSON. Both require a bearer JWT with `aiops:admin`.
 
-> **Honest scope:** these are in-memory counters of one process (reset on restart), useful to see what the agent costs — not a monitoring backend. As noted above, the `metrics` router is **not mounted** by the default HTTP app; it has to be wired in (injecting `get_agent_telemetry`). Token counts depend on the LLM response carrying `usage`; without it nothing is counted.
+> **Honest scope:** these are in-memory counters of one process (reset on restart), useful to see what the agent costs — not a monitoring backend. CLI runs, separate webhook workers and monitor escalations in other processes do not contribute to these counters. Token counts depend on the response carrying `usage`; calls without usage still count toward calls and latency.
 
 ---
 
@@ -552,7 +552,7 @@ The papers are cited by title in [`docs/index.md`](docs/index.md). The PDF files
 - **Webhook diagnoses use simulated telemetry.** `PipelineRunner` runs the Blueprint engine for queued alerts with fixed sample logs, metrics and traces, without LLM or RAG. Alert metadata is real; the diagnosis is not evidence about the sending service.
 - **Terminal state ≠ validated fix.** With TNR simulated, a proposed action ends `AWAITING_APPROVAL` (exit `3`); `RESOLVED` is reserved for measured TNR or read-only auto-approved actions.
 - **The detection numbers are not production numbers.** The Vigia backtest is synthetic (circular); the observed-load check (AL1) is one controlled RSS ramp on one machine. Neither is recall/precision on real services, and the monitor has not been run 24/7 in production.
-- Escalation state persistence (EG1) is opt-in via the API only (no CLI flag); the agent self-telemetry endpoint is not mounted by default.
+- Escalation state persistence (EG1) is opt-in via the API only (no CLI flag); agent self-telemetry is process-local.
 - This is a **proof of concept**. Mitigation actions are proposed and validated, but they are not executed against real infrastructure.
 
 ---

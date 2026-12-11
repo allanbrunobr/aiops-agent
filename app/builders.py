@@ -55,9 +55,11 @@ def build_engine(
     return BlueprintEngine(config, store, creds)
 
 
-def build_pipeline(config: AppConfig) -> PipelineDefinition:
+def build_pipeline(
+    config: AppConfig, *, telemetry: AgentTelemetry | None = None
+) -> PipelineDefinition:
     """Constrói o PipelineDefinition de incident response."""
-    return build_incident_response_pipeline(config)
+    return build_incident_response_pipeline(config, telemetry=telemetry)
 
 
 def build_reranker(config: AppConfig | None = None) -> DomainReranker | None:

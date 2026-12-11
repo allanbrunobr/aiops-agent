@@ -30,9 +30,12 @@ from blueprint.nodes import (
     PipelineDefinition,
 )
 from config.loader import AppConfig
+from core.agent_telemetry import AgentTelemetry
 
 
-def build_incident_response_pipeline(config: AppConfig) -> PipelineDefinition:
+def build_incident_response_pipeline(
+    config: AppConfig, *, telemetry: AgentTelemetry | None = None
+) -> PipelineDefinition:
     """Constroi a definicao do pipeline de incident response com safety layers.
 
     Ordem de execucao (9 nodes):
@@ -93,7 +96,7 @@ def build_incident_response_pipeline(config: AppConfig) -> PipelineDefinition:
         BlueprintNode(
             id="diagnoser",
             node_type=NodeType.AGENTIC,
-            execute=make_diagnoser_node(config),
+            execute=make_diagnoser_node(config, telemetry=telemetry),
             on_failure=OnFailure.FALLBACK,
             fallback=make_diagnoser_fallback(config),
             description="ReAct loop with Claude for root cause analysis",

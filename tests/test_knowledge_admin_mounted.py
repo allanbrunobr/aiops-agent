@@ -45,7 +45,9 @@ async def test_knowledge_routes_mounted_and_functional(tmp_path):
 
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-        resp = await client.get("/api/v1/knowledge/patterns", headers=_auth_headers("aiops:admin"))
+        resp = await client.get(
+            "/api/v1/knowledge/patterns", headers=_auth_headers("aiops:admin")
+        )
         assert resp.status_code == 403
         resp = await client.post("/api/v1/admin/validate/knowledge", headers=headers)
         assert resp.status_code == 403
@@ -70,6 +72,26 @@ async def test_knowledge_routes_mounted_and_functional(tmp_path):
 
         resp = await client.get("/api/v1/knowledge/patterns", headers=headers)
         assert resp.json()["total"] == 1
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_metrics_scrape_uses_http_engine_collector():
+    from interfaces.http.app import create_app
+
+    app = create_app()
+    app.state.a2a_jwt_secret = _SECRET
+    app.state.engine.telemetry.record_llm_call(0.1, (11, 4))
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        assert (await client.get("/metrics")).status_code == 401
+        assert (
+            await client.get("/metrics", headers=_auth_headers())
+        ).status_code == 403
+        scrape = await client.get("/metrics", headers=_auth_headers("aiops:admin"))
+        assert scrape.status_code == 200
+        assert 'agent_llm_tokens_total{type="input"} 11' in scrape.text
 
 
 @pytest.mark.integration

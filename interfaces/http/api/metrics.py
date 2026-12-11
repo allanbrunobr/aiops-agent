@@ -2,21 +2,21 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import PlainTextResponse
 
 from core.agent_telemetry import AgentTelemetry
 from interfaces.http.metrics.pipeline import PipelineMetricsCollector
 
-router = APIRouter(prefix="/api/v1", tags=["metrics"])
+router = APIRouter(tags=["metrics"])
+pipeline_router = APIRouter(prefix="/api/v1", tags=["metrics"])
 
 
-def get_metrics_collector() -> PipelineMetricsCollector:
-    """Placeholder — substituído pelo composition root em server/app.py."""
-    raise NotImplementedError("Collector must be injected via app.dependency_overrides")
+def get_metrics_collector(request: Request) -> PipelineMetricsCollector:
+    return request.app.state.metrics_collector
 
 
-@router.get("/metrics/pipeline")
+@pipeline_router.get("/metrics/pipeline")
 async def get_pipeline_metrics(
     collector: PipelineMetricsCollector = Depends(get_metrics_collector),
 ) -> dict[str, Any]:
@@ -28,12 +28,11 @@ async def get_pipeline_metrics(
     return collector.get_summary()
 
 
-def get_agent_telemetry() -> AgentTelemetry:
-    """Placeholder — substituído pelo composition root em server/app.py."""
-    raise NotImplementedError("Telemetry must be injected via app.dependency_overrides")
+def get_agent_telemetry(request: Request) -> AgentTelemetry:
+    return request.app.state.agent_telemetry
 
 
-@router.get("/metrics/agent")
+@router.get("/api/v1/metrics/agent")
 async def get_agent_metrics(
     telemetry: AgentTelemetry = Depends(get_agent_telemetry),
 ) -> dict[str, Any]:
@@ -41,7 +40,8 @@ async def get_agent_metrics(
     return telemetry.get_summary()
 
 
-@router.get("/metrics/agent/prometheus", response_class=PlainTextResponse)
+@router.get("/metrics", response_class=PlainTextResponse)
+@router.get("/api/v1/metrics/agent/prometheus", response_class=PlainTextResponse)
 async def get_agent_metrics_prometheus(
     telemetry: AgentTelemetry = Depends(get_agent_telemetry),
 ) -> str:

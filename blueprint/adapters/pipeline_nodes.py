@@ -13,6 +13,7 @@ import dataclasses
 from typing import Callable
 
 from config.loader import AppConfig
+from core.agent_telemetry import AgentTelemetry
 from core.logging import get_logger
 from domain.incident_state import IncidentState
 
@@ -224,7 +225,9 @@ def _record_diagnosis_timeline(metadata: dict, detection: dict | None = None) ->
     )
 
 
-def make_diagnoser_node(config: AppConfig) -> Callable[[IncidentState], IncidentState]:
+def make_diagnoser_node(
+    config: AppConfig, *, telemetry: AgentTelemetry | None = None
+) -> Callable[[IncidentState], IncidentState]:
     """Cria node agentic que usa AgentOrchestrator (Estágio 2) ou fallback heurístico."""
 
     def execute(state: IncidentState) -> IncidentState:
@@ -246,7 +249,7 @@ def make_diagnoser_node(config: AppConfig) -> Callable[[IncidentState], Incident
         # F5-1/F5-2: detecção com os thresholds de config (paridade com a CLI)
         # e orchestrator via builder único — antes o node repetia o wiring.
         detection = build_detector_agent(config).detect(report_obj)
-        orchestrator = build_agent_orchestrator(config)
+        orchestrator = build_agent_orchestrator(config, telemetry=telemetry)
         outcome = orchestrator.run(report_obj, retriever, detection=detection)
 
         metadata = _record_diagnosis_timeline(

@@ -14,7 +14,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
 from core.lifecycle import LifecycleEvent
-from interfaces.http.api.metrics import get_metrics_collector, router
+from interfaces.http.api.metrics import get_metrics_collector, pipeline_router
 from interfaces.http.metrics.pipeline import PipelineMetricsCollector, _percentile
 
 # ── helpers ───────────────────────────────────────────────────────────────────
@@ -41,7 +41,7 @@ def _make_event(
 def _make_app(collector: PipelineMetricsCollector) -> FastAPI:
     """Cria FastAPI app com router de métricas e collector injetado."""
     app = FastAPI()
-    app.include_router(router)
+    app.include_router(pipeline_router)
     app.dependency_overrides[get_metrics_collector] = lambda: collector
     return app
 

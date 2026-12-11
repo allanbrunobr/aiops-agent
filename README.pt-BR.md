@@ -343,7 +343,7 @@ App HTTP (health, A2A, servidor OAuth e, com `mcp.enabled: true` e `transport: s
 python -m interfaces.http                      # --host, --port, --config
 ```
 
-O A2A exige Bearer JWT, e o servidor OAuth só é montado com chave de assinatura configurada (veja o [`SECURITY.md`](SECURITY.md)). O MCP via SSE vem desligado; quando ligado, o `auth_method` padrão é `header`. Os routers de accuracy, metrics, knowledge e admin em `interfaces/http/` **não** são montados.
+O A2A exige Bearer JWT, e o servidor OAuth só é montado com chave de assinatura configurada (veja o [`SECURITY.md`](SECURITY.md)). O MCP via SSE vem desligado; quando ligado, o `auth_method` padrão é `header`. As rotas de conhecimento exigem o escopo `aiops:knowledge`, e as de administração, `aiops:admin`. Com esse último escopo, `GET /metrics` retorna as métricas do agente em texto Prometheus, e `GET /api/v1/metrics/agent` retorna JSON. São contadores do processo HTTP (diagnóstico A2A e MCP); reiniciar o processo zera os valores. As rotas de accuracy e histórico de pipelines não são montadas.
 
 ---
 

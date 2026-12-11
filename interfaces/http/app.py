@@ -127,8 +127,15 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     # Composition root — engine e retriever compartilhados (MCP + A2A)
     # --------------------------------------------------------
     from app.builders import build_engine, build_rag
+    from core.agent_telemetry import AgentTelemetry
+    from interfaces.http.api.metrics import router as metrics_router
+    from interfaces.http.auth import require_api_scope
 
     engine = build_engine(config)
+    app.state.agent_telemetry = engine.telemetry = AgentTelemetry()
+    app.include_router(
+        metrics_router, dependencies=[Depends(require_api_scope("aiops:admin"))]
+    )
     _, retriever = build_rag(config)
 
     # --------------------------------------------------------
@@ -236,7 +243,6 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     # --------------------------------------------------------
     # Knowledge + Admin (F3-5: rotas antes órfãs, agora montadas)
     # --------------------------------------------------------
-    from interfaces.http.auth import require_api_scope
     from interfaces.http.routes.admin import router as admin_router
     from interfaces.http.routes.knowledge import router as knowledge_router
     from rag.knowledge_store import KnowledgeStore
@@ -247,7 +253,9 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.include_router(
         knowledge_router, dependencies=[Depends(require_api_scope("aiops:knowledge"))]
     )
-    app.include_router(admin_router, dependencies=[Depends(require_api_scope("aiops:admin"))])
+    app.include_router(
+        admin_router, dependencies=[Depends(require_api_scope("aiops:admin"))]
+    )
     log.info("knowledge_admin.routers.mounted", auth="bearer_required")
 
     # --------------------------------------------------------

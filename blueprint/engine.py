@@ -17,6 +17,7 @@ from blueprint.nodes import (
     OnFailure,
     PipelineDefinition,
 )
+from core.agent_telemetry import AgentTelemetry
 from core.logging import get_logger
 from domain.incident_state import IncidentState
 
@@ -53,6 +54,7 @@ class BlueprintEngine:
         self, config: Any = None, store: Any = None, creds: Any = None
     ) -> None:
         self.config = config
+        self.telemetry: AgentTelemetry | None = None
         self.store = store
         self.creds = creds
         # Resultados do run MAIS RECENTE (compat para quem lê após run/abort).
