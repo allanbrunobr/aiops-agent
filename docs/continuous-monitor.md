@@ -12,7 +12,7 @@
    Nenhuma chamada a LLM.
 2. **Profunda (sob escalada):** `EscalationHook` roda o diagnóstico V1
    (`app/monitor_setup.py: make_blueprint_diagnose`, `--no-llm` suportado), notifica e
-   registra. Reescalada do mesmo serviço respeita um período de rearme (30 min).
+   registra. Um incidente ativo gera um diagnóstico. O vigia só rearma após 30 minutos de ticks saudáveis, não durante um alerta persistente ou uma oscilação breve.
 
 Detalhes de design: [`vigia-barato-arquitetura.md`](vigia-barato-arquitetura.md).
 

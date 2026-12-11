@@ -54,8 +54,8 @@ def test_persisted_cooldown_survives_restart(tmp_path: Path) -> None:
     # "restart": novo hook lê o arquivo; dentro do rearm → não re-escala
     restarted = _hook(path)
     assert restarted(_tick(T0 + timedelta(minutes=5)), WINDOW) is None
-    # após o rearm escala de novo
-    assert restarted(_tick(T0 + timedelta(minutes=31)), WINDOW) is not None
+    # O tempo sozinho não encerra um incidente ainda ativo.
+    assert restarted(_tick(T0 + timedelta(minutes=31)), WINDOW) is None
 
 
 def test_without_persistence_restart_re_escalates() -> None:
@@ -68,8 +68,10 @@ def test_reset_clears_persisted_state(tmp_path: Path) -> None:
     hook = _hook(path)
     hook(_tick(T0), WINDOW)
     hook(_tick(T0 + timedelta(minutes=1), escalate=False), WINDOW)
+    assert json.loads(path.read_text())  # um único tick saudável não rearma
+    hook(_tick(T0 + timedelta(minutes=31), escalate=False), WINDOW)
     assert json.loads(path.read_text()) == {}
-    assert _hook(path)(_tick(T0 + timedelta(minutes=2)), WINDOW) is not None
+    assert _hook(path)(_tick(T0 + timedelta(minutes=32)), WINDOW) is not None
 
 
 def test_state_is_per_service_in_shared_file(tmp_path: Path) -> None:

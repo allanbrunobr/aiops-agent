@@ -162,8 +162,8 @@ class EscalationHook:
     ``notify``: recebe um ``LifecycleEvent`` ``prediction.*`` (ex.: Slack dry-run);
     ``audit``: recebe um dict de auditoria (sempre ``verification_mode=simulated``).
     Dedup: um incidente aberto gera UM diagnóstico (o token da camada profunda é
-    o recurso caro); re-arma quando o nível volta ao normal (``reset``) ou após
-    ``rearm_minutes`` ainda escalando.
+    o recurso caro). Re-arma só após ``rearm_minutes`` consecutivos de
+    recuperação; oscilações breves não abrem um incidente novo.
     """
 
     def __init__(
@@ -181,6 +181,7 @@ class EscalationHook:
         self.audit = audit
         self.service = service
         self.rearm = timedelta(minutes=rearm_minutes)
+        self._healthy_since: datetime | None = None
         # EG1: persistência opt-in; sem ``state_path`` tudo segue em memória.
         self._store = EscalationStateStore(state_path) if state_path else None
         self._last: datetime | None = (
@@ -188,6 +189,7 @@ class EscalationHook:
         )
 
     def reset(self) -> None:
+        self._healthy_since = None
         if self._last is None:
             return
         self._last = None
@@ -198,9 +200,14 @@ class EscalationHook:
         self, tick: MonitorTick, window: tuple[datetime, datetime]
     ) -> EscalationResult | None:
         if not tick.should_escalate:
-            self.reset()  # incidente encerrado → próxima subida escala de novo
+            if self._last is not None:
+                if self._healthy_since is None:
+                    self._healthy_since = tick.timestamp
+                if _elapsed(tick.timestamp, self._healthy_since) >= self.rearm:
+                    self.reset()
             return None
-        if self._last is not None and _elapsed(tick.timestamp, self._last) < self.rearm:
+        self._healthy_since = None
+        if self._last is not None:
             return None
         self._last = tick.timestamp
         if self._store is not None:
