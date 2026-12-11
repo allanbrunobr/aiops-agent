@@ -118,7 +118,7 @@ de timeout do deadlock e mediria a mesma coisa.
  │   código do worktree via docker cp em /aiops (incl. application/ e auth/, lição E1)
  │   os mesmos 6 pacotes puros do venv do M5 em /aiops-deps (lista do AIOPS-108,
  │   nada além): pydantic_settings, structlog, drain3, cachetools, jsonpickle, slack_sdk
- │   webhook create_webhook_app() + uvicorn 0.0.0.0:47890; AIOPS_LOKI_URL=http://aiops109-loki:3100
+ │   webhook create_webhook_app() + uvicorn em 0.0.0.0:47890; AIOPS_LOKI_URL=http://aiops109-loki:3100
  │   --no-llm / no_rag, Slack dry-run, Jira não chamado, rascunhos → teste-loop/aiops-109/rascunhos/
  └────────────────────────────────────────────────────────────────────────┘
 ```

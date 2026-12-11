@@ -114,3 +114,30 @@ bug.
   outro container tocado.
 - Staging em /tmp removido. Nenhuma imagem baixada, nada instalado, nenhum push
   ou PR.
+
+## Errata pós-execução (job do M1 em `f797d84`)
+Seção acrescentada depois do commit `ea76165`. O texto acima **não foi reescrito**.
+
+### E1. PLANO.md: mudança só de forma (original em `8c87f93`)
+`tests/test_docs_consistency.py::test_uvicorn_targets_exist` usa a regex
+`uvicorn\s+([\w.]+):(\w+)` e leu a palavra uvicorn seguida do endereço
+`0.0.0.0:47890` como alvo de módulo. Mudei uma palavra, na linha do
+`aiops109-agent` no diagrama de arquitetura. Na tabela abaixo, `·` marca o
+espaço depois de uvicorn, para a própria errata não casar com a regex:
+
+| | Texto |
+|---|---|
+| original (`8c87f93`) | `webhook create_webhook_app() + uvicorn·0.0.0.0:47890;` |
+| corrigido | `webhook create_webhook_app() + uvicorn·em 0.0.0.0:47890;` |
+
+O sentido não mudou: os bugs, as causas, as previsões e os critérios são os
+mesmos. O PLANO original, anterior aos disparos, segue íntegro no commit
+`8c87f93`. Confira com `git show 8c87f93:teste-loop/aiops-109/PLANO.md`.
+
+### E2. toy_service.py: `except OSError: pass` virou log
+`tests/test_silent_failures.py` reprovou o `except OSError: pass` em
+`Shipper.flush`, ao fechar a conexão com o Loki depois de um push que falhou.
+Agora o erro vai para o stderr (`loki connection close failed: …`). O
+comportamento não muda: o caminho só existe no envio de logs ao Loki, fora dos
+3 bugs, e nas rodadas não houve nenhum `loki push failed`. As rodadas rodaram
+com o código de `1c91d6e`. **Não reexecutei** o loop.

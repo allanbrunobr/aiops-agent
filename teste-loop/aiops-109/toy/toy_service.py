@@ -91,8 +91,12 @@ class Shipper:
                 self.buffer[:0] = batch
             try:  # reconnect on the next flush (http.client reconnects lazily)
                 self.conn.close()
-            except OSError:
-                pass
+            except OSError as close_exc:
+                print(
+                    f"loki connection close failed: {close_exc}",
+                    file=sys.stderr,
+                    flush=True,
+                )
 
 
 # ------------------------------------------------------- round 1: deadlock
