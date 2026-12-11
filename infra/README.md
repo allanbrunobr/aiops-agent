@@ -366,9 +366,10 @@ Progressive Block Kit notifications:
 
 ### "webhook.rejected — unknown_source"
 
-The webhook server could not identify the source. Grafana is detected
-automatically by the `alerts` field (array) in the payload. If you are testing
-manually, include the header `Alert-Source: grafana`.
+The server authenticates before parsing JSON. Use `Alert-Source: grafana` and the
+Grafana bearer token, or a bearer token unique to that source. The service limits
+requests per process (`webhook.requests_per_minute`, default 120), including
+unauthenticated requests. On HTTP 429 wait a minute before retrying.
 
 ### "webhook.rejected — auth_failed"
 

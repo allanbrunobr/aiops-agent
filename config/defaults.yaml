@@ -36,6 +36,7 @@ blueprint:
 webhook:
   host: "127.0.0.1"
   port: 47890
+  requests_per_minute: 120  # por processo; inclui pedidos sem autenticação
   max_payload_bytes: 1048576       # 1 MiB — acima disso o webhook responde 413
   dedup_window_seconds: 300        # Janela de deduplicação por fingerprint do alerta
   max_concurrent_pipelines: 3      # PipelineRunner: diagnósticos simultâneos

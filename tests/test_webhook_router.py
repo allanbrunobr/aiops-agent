@@ -95,6 +95,24 @@ class TestWebhookRouter:
         assert resp.status_code == 401
         assert runner.submitted == []
 
+    def test_auth_precedes_json(self):
+        assert _post(TestClient(_app()), token=None, payload=b"").status_code == 401
+
+    def test_rate_limit_includes_unauthenticated_requests(self, monkeypatch):
+        from types import SimpleNamespace
+
+        app = _app()
+        app.state.config = SimpleNamespace(
+            webhook=SimpleNamespace(requests_per_minute=1)
+        )
+        clock = SimpleNamespace(monotonic=lambda: 0.0)
+        monkeypatch.setattr(router_mod, "time", clock)
+        client = TestClient(app)
+        assert _post(client, token=None).status_code == 401
+        assert _post(client).status_code == 429
+        clock.monotonic = lambda: 60.0
+        assert _post(client).status_code == 202
+
     def test_declared_oversized_payload_is_413(self):
         resp = TestClient(_app()).post(
             "/webhook",
