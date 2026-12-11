@@ -549,7 +549,7 @@ The papers are cited by title in [`docs/index.md`](docs/index.md). The PDF files
 
 ## Known limitations
 
-- **The webhook-triggered pipeline is still a stub.** The `infra/run_webhook_server.py` server receives, normalizes, deduplicates and queues alerts, but the `PipelineRunner` only logs `pipeline.stub_executed`. The full diagnosis runs through the CLI (`main.py`), the demo and the MCP and A2A interfaces.
+- **Webhook diagnoses use simulated telemetry.** `PipelineRunner` runs the Blueprint engine for queued alerts with fixed sample logs, metrics and traces, without LLM or RAG. Alert metadata is real; the diagnosis is not evidence about the sending service.
 - **Terminal state ≠ validated fix.** With TNR simulated, a proposed action ends `AWAITING_APPROVAL` (exit `3`); `RESOLVED` is reserved for measured TNR or read-only auto-approved actions.
 - **The detection numbers are not production numbers.** The Vigia backtest is synthetic (circular); the observed-load check (AL1) is one controlled RSS ramp on one machine. Neither is recall/precision on real services, and the monitor has not been run 24/7 in production.
 - Escalation state persistence (EG1) is opt-in via the API only (no CLI flag); the agent self-telemetry endpoint is not mounted by default.

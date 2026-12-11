@@ -131,10 +131,9 @@ in the webhook server logs:
 webhook.accepted  alert_severity=critical  alert_title=High Error Rate - payment-svc
 ```
 
-> **Current limitation:** the webhook server `PipelineRunner` is still a stub. The
-> alert is normalized, deduplicated and queued, and the log shows
-> `pipeline.stub_executed`, but the webhook does not trigger the full diagnosis
-> or the Slack notification. To validate the Slack Block Kit flow, use
+> **Current limitation:** the webhook queues the normalized alert and runs the
+> Blueprint engine without LLM or RAG. The engine uses fixed simulated telemetry,
+> not measurements from the alerting service. To validate the Slack Block Kit flow, use
 > Option C (`infra/test_slack_notification.py`).
 
 ---

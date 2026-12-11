@@ -437,7 +437,7 @@ Os papers são citados pelo título em [`docs/index.md`](docs/index.md). Os PDFs
 
 ## Limitações conhecidas
 
-- **O pipeline acionado por webhook ainda é um stub.** O servidor `infra/run_webhook_server.py` recebe, normaliza, deduplica e enfileira os alertas, mas o `PipelineRunner` apenas registra `pipeline.stub_executed`. O diagnóstico completo roda pela CLI (`main.py`), pela demo e pelas interfaces MCP e A2A.
+- **O diagnóstico por webhook usa telemetria simulada.** O `PipelineRunner` executa o engine Blueprint para os alertas da fila com uma amostra fixa de logs, métricas e traces, sem LLM nem RAG. Os metadados vêm do alerta; o diagnóstico não comprova a causa no serviço de origem.
 - O projeto é uma **prova de conceito**. As ações de mitigação são propostas e validadas, mas não são executadas em infraestrutura real.
 
 ---
