@@ -1,0 +1,17 @@
+AIOPS-110 — origem das fixtures (JSONL: level, service, msg; mesmo formato do toy do 108/109)
+
+Os logs brutos do Loki do 108/109 não foram exportados (o Loki foi limpo ao fim).
+Estas linhas foram RECONSTRUÍDAS com as strings exatas que cada bug emitiu:
+
+- aiops109_r1_deadlock.jsonl     <- teste-loop/aiops-109/toy/toy_service.py handle_transfer;
+                                    template confere com o rascunho r1 (x36 ERROR; Loki: lines=39)
+- aiops109_r2_retry_storm.jsonl  <- teste-loop/aiops-109/toy/toy_service.py handle_checkout
+                                    (WARN 503 overloaded retrying k/5; ERROR after 5 attempts)
+- aiops109_r3_fd_leak.jsonl      <- teste-loop/aiops-109/toy/toy_service.py handle_report
+                                    ([Errno 24] Too many open files; 1º erro rp-253, como no RESULTADO)
+- aiops108_r1_pool.jsonl         <- teste-loop/aiops-108/toy/toy_service.py (pool) + rascunho r1
+- aiops108_r2_memory.jsonl       <- teste-loop/aiops-108/toy/toy_service.py (heap/cache) + rascunho r2
+- aiops108_r3_schema.jsonl       <- teste-loop/aiops-108/toy/toy_service.py (schema) + rascunho r3
+
+Os originais em teste-loop/aiops-108/ e teste-loop/aiops-109/ não foram alterados.
+Gerador usado: script descartável (seed=110), fora do repo.

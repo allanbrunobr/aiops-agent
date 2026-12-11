@@ -1,0 +1,61 @@
+{"level": "INFO", "service": "toy-billing", "msg": "toy-billing starting (round r3)"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 1 200 in 2ms"}
+{"level": "ERROR", "service": "toy-billing", "msg": "POST /invoices request 2 500: failed to deserialize invoice payload: schema validation failed: field amount expected number, got string '189,48'"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 3 200 in 1ms"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 4 200 in 1ms"}
+{"level": "ERROR", "service": "toy-billing", "msg": "POST /invoices request 5 500: failed to deserialize invoice payload: schema validation failed: field amount expected number, got string '548,03'"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 6 200 in 2ms"}
+{"level": "ERROR", "service": "toy-billing", "msg": "POST /invoices request 7 500: failed to deserialize invoice payload: schema validation failed: field amount expected number, got string '216,00'"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 8 200 in 2ms"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 9 200 in 0ms"}
+{"level": "ERROR", "service": "toy-billing", "msg": "POST /invoices request 10 500: failed to deserialize invoice payload: schema validation failed: field amount expected number, got string '174,52'"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 11 200 in 1ms"}
+{"level": "ERROR", "service": "toy-billing", "msg": "POST /invoices request 12 500: failed to deserialize invoice payload: schema validation failed: field amount expected number, got string '245,17'"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 13 200 in 2ms"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 14 200 in 1ms"}
+{"level": "ERROR", "service": "toy-billing", "msg": "POST /invoices request 15 500: failed to deserialize invoice payload: schema validation failed: field amount expected number, got string '828,85'"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 16 200 in 0ms"}
+{"level": "ERROR", "service": "toy-billing", "msg": "POST /invoices request 17 500: failed to deserialize invoice payload: schema validation failed: field amount expected number, got string '762,79'"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 18 200 in 1ms"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 19 200 in 2ms"}
+{"level": "ERROR", "service": "toy-billing", "msg": "POST /invoices request 20 500: failed to deserialize invoice payload: schema validation failed: field amount expected number, got string '978,76'"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 21 200 in 1ms"}
+{"level": "ERROR", "service": "toy-billing", "msg": "POST /invoices request 22 500: failed to deserialize invoice payload: schema validation failed: field amount expected number, got string '990,13'"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 23 200 in 2ms"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 24 200 in 2ms"}
+{"level": "ERROR", "service": "toy-billing", "msg": "POST /invoices request 25 500: failed to deserialize invoice payload: schema validation failed: field amount expected number, got string '331,80'"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 26 200 in 0ms"}
+{"level": "ERROR", "service": "toy-billing", "msg": "POST /invoices request 27 500: failed to deserialize invoice payload: schema validation failed: field amount expected number, got string '604,04'"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 28 200 in 1ms"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 29 200 in 2ms"}
+{"level": "ERROR", "service": "toy-billing", "msg": "POST /invoices request 30 500: failed to deserialize invoice payload: schema validation failed: field amount expected number, got string '682,02'"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 31 200 in 1ms"}
+{"level": "ERROR", "service": "toy-billing", "msg": "POST /invoices request 32 500: failed to deserialize invoice payload: schema validation failed: field amount expected number, got string '922,46'"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 33 200 in 2ms"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 34 200 in 1ms"}
+{"level": "ERROR", "service": "toy-billing", "msg": "POST /invoices request 35 500: failed to deserialize invoice payload: schema validation failed: field amount expected number, got string '339,07'"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 36 200 in 1ms"}
+{"level": "ERROR", "service": "toy-billing", "msg": "POST /invoices request 37 500: failed to deserialize invoice payload: schema validation failed: field amount expected number, got string '493,75'"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 38 200 in 0ms"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 39 200 in 1ms"}
+{"level": "ERROR", "service": "toy-billing", "msg": "POST /invoices request 40 500: failed to deserialize invoice payload: schema validation failed: field amount expected number, got string '207,80'"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 41 200 in 2ms"}
+{"level": "ERROR", "service": "toy-billing", "msg": "POST /invoices request 42 500: failed to deserialize invoice payload: schema validation failed: field amount expected number, got string '328,61'"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 43 200 in 1ms"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 44 200 in 1ms"}
+{"level": "ERROR", "service": "toy-billing", "msg": "POST /invoices request 45 500: failed to deserialize invoice payload: schema validation failed: field amount expected number, got string '339,69'"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 46 200 in 1ms"}
+{"level": "ERROR", "service": "toy-billing", "msg": "POST /invoices request 47 500: failed to deserialize invoice payload: schema validation failed: field amount expected number, got string '711,81'"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 48 200 in 0ms"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 49 200 in 1ms"}
+{"level": "ERROR", "service": "toy-billing", "msg": "POST /invoices request 50 500: failed to deserialize invoice payload: schema validation failed: field amount expected number, got string '749,56'"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 51 200 in 0ms"}
+{"level": "ERROR", "service": "toy-billing", "msg": "POST /invoices request 52 500: failed to deserialize invoice payload: schema validation failed: field amount expected number, got string '129,42'"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 53 200 in 1ms"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 54 200 in 1ms"}
+{"level": "ERROR", "service": "toy-billing", "msg": "POST /invoices request 55 500: failed to deserialize invoice payload: schema validation failed: field amount expected number, got string '165,02'"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 56 200 in 0ms"}
+{"level": "ERROR", "service": "toy-billing", "msg": "POST /invoices request 57 500: failed to deserialize invoice payload: schema validation failed: field amount expected number, got string '25,13'"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 58 200 in 1ms"}
+{"level": "INFO", "service": "toy-billing", "msg": "POST /invoices request 59 200 in 0ms"}
+{"level": "ERROR", "service": "toy-billing", "msg": "POST /invoices request 60 500: failed to deserialize invoice payload: schema validation failed: field amount expected number, got string '626,36'"}

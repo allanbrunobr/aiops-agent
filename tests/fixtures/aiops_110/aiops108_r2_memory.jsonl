@@ -1,0 +1,61 @@
+{"level": "INFO", "service": "toy-catalog", "msg": "toy-catalog starting (round r2)"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 1 200 in 0ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 2 200 in 2ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 3 200 in 0ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 4 200 in 2ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 5 200 in 1ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 6 200 in 0ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 7 200 in 0ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 8 200 in 0ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 9 200 in 0ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 10 200 in 0ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 11 200 in 0ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 12 200 in 1ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 13 200 in 0ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 14 200 in 0ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 15 200 in 0ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 16 200 in 2ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 17 200 in 1ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 18 200 in 0ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 19 200 in 1ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 20 200 in 2ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 21 200 in 2ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 22 200 in 0ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 23 200 in 0ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 24 200 in 1ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 25 200 in 2ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 26 200 in 0ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 27 200 in 2ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 28 200 in 2ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 29 200 in 2ms"}
+{"level": "INFO", "service": "toy-catalog", "msg": "GET /catalog/items request 30 200 in 2ms"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 31 500: heap usage above limit (8208 KiB > 8192 KiB), cache entries=513"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 32 500: heap usage above limit (8224 KiB > 8192 KiB), cache entries=514"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 33 500: heap usage above limit (8240 KiB > 8192 KiB), cache entries=515"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 34 500: heap usage above limit (8256 KiB > 8192 KiB), cache entries=516"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 35 500: heap usage above limit (8272 KiB > 8192 KiB), cache entries=517"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 36 500: heap usage above limit (8288 KiB > 8192 KiB), cache entries=518"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 37 500: heap usage above limit (8304 KiB > 8192 KiB), cache entries=519"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 38 500: heap usage above limit (8320 KiB > 8192 KiB), cache entries=520"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 39 500: heap usage above limit (8336 KiB > 8192 KiB), cache entries=521"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 40 500: heap usage above limit (8352 KiB > 8192 KiB), cache entries=522"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 41 500: heap usage above limit (8368 KiB > 8192 KiB), cache entries=523"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 42 500: heap usage above limit (8384 KiB > 8192 KiB), cache entries=524"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 43 500: heap usage above limit (8400 KiB > 8192 KiB), cache entries=525"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 44 500: heap usage above limit (8416 KiB > 8192 KiB), cache entries=526"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 45 500: heap usage above limit (8432 KiB > 8192 KiB), cache entries=527"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 46 500: heap usage above limit (8448 KiB > 8192 KiB), cache entries=528"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 47 500: heap usage above limit (8464 KiB > 8192 KiB), cache entries=529"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 48 500: heap usage above limit (8480 KiB > 8192 KiB), cache entries=530"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 49 500: heap usage above limit (8496 KiB > 8192 KiB), cache entries=531"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 50 500: heap usage above limit (8512 KiB > 8192 KiB), cache entries=532"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 51 500: heap usage above limit (8528 KiB > 8192 KiB), cache entries=533"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 52 500: heap usage above limit (8544 KiB > 8192 KiB), cache entries=534"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 53 500: heap usage above limit (8560 KiB > 8192 KiB), cache entries=535"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 54 500: heap usage above limit (8576 KiB > 8192 KiB), cache entries=536"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 55 500: heap usage above limit (8592 KiB > 8192 KiB), cache entries=537"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 56 500: heap usage above limit (8608 KiB > 8192 KiB), cache entries=538"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 57 500: heap usage above limit (8624 KiB > 8192 KiB), cache entries=539"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 58 500: heap usage above limit (8640 KiB > 8192 KiB), cache entries=540"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 59 500: heap usage above limit (8656 KiB > 8192 KiB), cache entries=541"}
+{"level": "ERROR", "service": "toy-catalog", "msg": "GET /catalog/items request 60 500: heap usage above limit (8672 KiB > 8192 KiB), cache entries=542"}

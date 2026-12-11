@@ -1,0 +1,61 @@
+{"level": "INFO", "service": "toy-orders", "msg": "toy-orders starting (round r1)"}
+{"level": "INFO", "service": "toy-orders", "msg": "POST /orders request 1 200 in 5ms"}
+{"level": "INFO", "service": "toy-orders", "msg": "POST /orders request 2 200 in 6ms"}
+{"level": "INFO", "service": "toy-orders", "msg": "POST /orders request 3 200 in 5ms"}
+{"level": "WARN", "service": "toy-orders", "msg": "POST /orders request 4 400: order 4 rejected: invalid quantity -1"}
+{"level": "INFO", "service": "toy-orders", "msg": "POST /orders request 5 200 in 7ms"}
+{"level": "INFO", "service": "toy-orders", "msg": "POST /orders request 6 200 in 7ms"}
+{"level": "INFO", "service": "toy-orders", "msg": "POST /orders request 7 200 in 6ms"}
+{"level": "WARN", "service": "toy-orders", "msg": "POST /orders request 8 400: order 8 rejected: invalid quantity -1"}
+{"level": "INFO", "service": "toy-orders", "msg": "POST /orders request 9 200 in 5ms"}
+{"level": "INFO", "service": "toy-orders", "msg": "POST /orders request 10 200 in 6ms"}
+{"level": "INFO", "service": "toy-orders", "msg": "POST /orders request 11 200 in 7ms"}
+{"level": "WARN", "service": "toy-orders", "msg": "POST /orders request 12 400: order 12 rejected: invalid quantity -1"}
+{"level": "INFO", "service": "toy-orders", "msg": "POST /orders request 13 200 in 6ms"}
+{"level": "INFO", "service": "toy-orders", "msg": "POST /orders request 14 200 in 7ms"}
+{"level": "INFO", "service": "toy-orders", "msg": "POST /orders request 15 200 in 5ms"}
+{"level": "WARN", "service": "toy-orders", "msg": "POST /orders request 16 400: order 16 rejected: invalid quantity -1"}
+{"level": "INFO", "service": "toy-orders", "msg": "POST /orders request 17 200 in 5ms"}
+{"level": "INFO", "service": "toy-orders", "msg": "POST /orders request 18 200 in 6ms"}
+{"level": "INFO", "service": "toy-orders", "msg": "POST /orders request 19 200 in 6ms"}
+{"level": "WARN", "service": "toy-orders", "msg": "POST /orders request 20 400: order 20 rejected: invalid quantity -1"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 21 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 22 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 23 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 24 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 25 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 26 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 27 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 28 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 29 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 30 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 31 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 32 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 33 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 34 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 35 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 36 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 37 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 38 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 39 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 40 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 41 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 42 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 43 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 44 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 45 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 46 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 47 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 48 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 49 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 50 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 51 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 52 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 53 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 54 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 55 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 56 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 57 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 58 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 59 500: connection pool exhausted (0/5 available)"}
+{"level": "ERROR", "service": "toy-orders", "msg": "POST /orders request 60 500: connection pool exhausted (0/5 available)"}
