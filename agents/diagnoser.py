@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 from typing import Any
 
 from application.ports.llm_client import LLMClient
@@ -81,6 +82,106 @@ Respond ONLY with valid JSON (no markdown, no extra text):
     "priority_tools": ["tool1", "tool2"],
     "prompt_suggestion": "What to add to the prompt for this incident type"
 }}"""
+
+
+# --- AIOPS-110: famílias extras da heurística --no-llm --------------------
+# Sinais genéricos (nenhum nome de serviço). Comparação em minúsculas sobre o
+# template + amostras brutas; só níveis WARN/ERROR/FATAL.
+_HEUR_LEVELS = ("ERROR", "FATAL", "WARN", "WARNING")
+_RE_FD_LEAK = re.compile(
+    r"too many open files|\bemfile\b|\benfile\b|errno 24\b"
+    r"|file descriptors? (?:\w+ )?(?:exhaust|limit|leak)|\bnofile\b"
+)
+_RE_DEADLOCK = re.compile(
+    r"deadlock|lock wait timeout|lock timeout|lock acquisition timed out"
+    r"|could not (?:obtain|acquire) (?:a |the )?lock|waiting for (?:a |the )?lock"
+    r"|lock not available"
+)
+_RE_TIMEOUT = re.compile(r"timed out|timeout")
+_RE_INTERNAL_WAIT = re.compile(
+    r"waiting for (?:the )?(?:result|worker|completion|lock)"
+    r"|queue (?:depth|size)|backlog|pending="
+)
+_RE_NETWORK = re.compile(
+    r"connect|connection|\bhost\b|socket|upstream|\bdns\b|read timeout|gateway"
+    r"|\btcp\b|\btls\b|handshake|\bhttp"
+)
+_RE_OVERLOAD = re.compile(
+    r"\b(?:503|429)\b|overloaded|too many requests|service unavailable"
+    r"|rate.?limit|throttl"
+)
+_RE_RETRY = re.compile(r"\bretr(?:y|ying|ies|ied)\b|\battempts?\b")
+_RE_BACKOFF = re.compile(
+    r"backoff|back-off|retrying in \d|retry in \d|jitter|sleeping|\bdelay"
+)
+_RETRY_STORM_MIN = 10  # linhas de retry contra dependência sobrecarregada
+_COMPOSITE_DEADLOCK_MIN = 3  # timeouts esperando trabalho interno
+
+
+def _heur_text(tpl) -> str:
+    samples = " ".join(getattr(tpl, "sample_messages", None) or [])
+    return f"{tpl.template} {samples}".lower()
+
+
+def _detect_extra_family(templates, primary_service: str):
+    """Retorna (root_cause, evidence) para fd leak, deadlock ou retry storm.
+
+    ``None`` se nenhuma família casar. Ordem: fd leak (sinal inequívoco),
+    deadlock explícito, retry storm, deadlock composto (timeout esperando fila
+    ou resultado interno, sem sinal de rede).
+    """
+    fd, dl_strong, dl_comp, storm = [], [], [], []
+    storm_count = 0
+    for tpl in templates:
+        if tpl.level not in _HEUR_LEVELS:
+            continue
+        text = _heur_text(tpl)
+        ev = f"{tpl.template} (x{tpl.count})"
+        if _RE_FD_LEAK.search(text):
+            fd.append(ev)
+        if _RE_DEADLOCK.search(text):
+            dl_strong.append(ev)
+        elif (
+            tpl.level in ("ERROR", "FATAL")
+            and tpl.count >= _COMPOSITE_DEADLOCK_MIN
+            and _RE_TIMEOUT.search(text)
+            and _RE_INTERNAL_WAIT.search(text)
+            and not _RE_NETWORK.search(text)
+        ):
+            dl_comp.append(ev)
+        if (
+            _RE_OVERLOAD.search(text)
+            and _RE_RETRY.search(text)
+            and not _RE_BACKOFF.search(text)
+        ):
+            storm.append(ev)
+            storm_count += tpl.count
+    svc = primary_service
+    if fd:
+        return (
+            f"File descriptor leak (EMFILE / Too many open files) in {svc}: files "
+            "or sockets opened and not closed until the nofile limit",
+            [f"FD exhaustion: {e}" for e in fd],
+        )
+    if dl_strong:
+        return (
+            f"Deadlock or lock contention in {svc} (lock waits / deadlock reported "
+            "by the lock manager)",
+            [f"Lock wait: {e}" for e in dl_strong],
+        )
+    if storm and storm_count >= _RETRY_STORM_MIN:
+        return (
+            f"Retry storm in {svc}: retries without backoff amplify load on an "
+            "overloaded dependency (503/429)",
+            [f"Retries vs overloaded dependency: {e}" for e in storm],
+        )
+    if dl_comp:
+        return (
+            f"Deadlock or lock contention in {svc} (requests time out waiting on "
+            "an internal lock/queue with no progress)",
+            [f"Stalled work: {e}" for e in dl_comp],
+        )
+    return None
 
 
 class DiagnosisAgent:
@@ -920,6 +1021,8 @@ class DiagnosisAgent:
         evidence = []
         root_cause = f"Multiple errors detected in {primary_service}"
         known_pattern_matched = False
+        # Timeout sozinho é evidência, não causa: não sobe a confiança (AIOPS-110).
+        timeout_seen = False
 
         serialization_signals = []
         for tpl in report.log_templates:
@@ -934,7 +1037,7 @@ class DiagnosisAgent:
                 known_pattern_matched = True
             elif "timed out" in tpl_lower or "timeout" in tpl_lower:
                 evidence.append(f"Timeouts: {tpl.template} (x{tpl.count})")
-                known_pattern_matched = True
+                timeout_seen = True
             elif "deploy" in tpl_lower or "config" in tpl_lower:
                 evidence.append(f"Config change: {tpl.template}")
             if (
@@ -944,6 +1047,15 @@ class DiagnosisAgent:
                 or "codec" in tpl_lower
             ):
                 serialization_signals.append(tpl.template)
+
+        # Famílias extras (AIOPS-110) só quando pool/memória não casaram, para
+        # não mudar o resultado das regras existentes.
+        if not known_pattern_matched:
+            extra = _detect_extra_family(report.log_templates, primary_service)
+            if extra is not None:
+                root_cause, extra_evidence = extra
+                evidence = extra_evidence + evidence
+                known_pattern_matched = True
 
         for a in report.metric_anomalies:
             evidence.append(
@@ -963,6 +1075,11 @@ class DiagnosisAgent:
             confidence = "low"
             if serialization_signals:
                 root_cause = f"Data corruption or serialization/schema error detected in {primary_service}"
+            elif timeout_seen:
+                root_cause = (
+                    f"Timeouts detected in {primary_service} (cause not identified: "
+                    "check dependencies and locks)"
+                )
             else:
                 root_cause = f"Unknown fault type detected in {primary_service}"
 
