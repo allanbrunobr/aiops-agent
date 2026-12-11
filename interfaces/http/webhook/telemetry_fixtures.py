@@ -22,8 +22,12 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass
 
+import structlog
+
 from data.models import SimulatedIncident
 from domain.alert import NormalizedAlert
+
+log = structlog.get_logger()
 
 DEFAULT_SCENARIO = "payment-pool-exhaustion"
 DEFAULT_SEED = 42
@@ -55,7 +59,11 @@ def _seed_for(alert: NormalizedAlert) -> int:
         try:
             return int(raw)
         except ValueError:
-            pass
+            log.warning(
+                "telemetry_fixture.invalid_seed_label",
+                aiops_fixture_seed=raw,
+                fallback="seed derived from alert title",
+            )
     digest = hashlib.sha256((alert.title or "").encode("utf-8")).hexdigest()
     return int(digest[:8], 16) % 10_000
 
