@@ -62,7 +62,9 @@ def _has(cause: str, words: tuple[str, ...]) -> bool:
 
 
 def _rows(svc: str, n_info: int, errors: list[tuple[str, str]]):
-    rows = [("INFO", svc, f"handled request {i} ok in {10 + i}ms") for i in range(n_info)]
+    rows = [
+        ("INFO", svc, f"handled request {i} ok in {10 + i}ms") for i in range(n_info)
+    ]
     rows += [(lvl, svc, msg) for lvl, msg in errors]
     return rows
 
