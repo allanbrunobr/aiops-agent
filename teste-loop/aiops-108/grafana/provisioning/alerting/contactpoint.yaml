@@ -6,7 +6,7 @@ contactPoints:
       - uid: aiops108-webhook
         type: webhook
         settings:
-          url: http://host.docker.internal:47890/webhook
+          url: http://aiops108-agent:47890/webhook
           httpMethod: POST
           authorization_scheme: Bearer
           authorization_credentials: test-grafana-token-local

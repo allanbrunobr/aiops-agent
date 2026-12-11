@@ -114,3 +114,23 @@ serviço primário = `toy-billing`.
   a linha do erro.
 - Sem testes unitários no M5. Se precisar de suíte, vai pela fila do M1 e o
   script do job será mostrado antes, para aprovação.
+
+## ADENDO 1 — mudança de arquitetura (16:3x -03, ANTES de qualquer disparo)
+Motivo: o M1 recusa `ssh -L` (`permitopen` no authorized_keys, "administratively
+prohibited"). Decisão do Allan (16:02 e 16:27): o agente roda **dentro do M1**,
+num container na mesma rede do Loki. Não contornar a trava do SSH.
+
+- `aiops108-agent`: imagem já presente `hybrid-rag-service-api:latest`
+  (`--pull never`, `--memory 1g`, rede `aiops108-net`, sem porta publicada).
+  Código do worktree copiado com `docker cp` para `/aiops`; os 6 pacotes Python
+  puros que faltam na imagem (pydantic_settings, structlog, drain3, cachetools,
+  jsonpickle, slack_sdk) copiados do venv local do M5 para `/aiops-deps`
+  (`PYTHONPATH`). Nada de pip nem download.
+- **Desvio: Python 3.11** (a imagem), e o projeto declara `>=3.12,<3.13`.
+- O webhook sobe com `create_webhook_app()` + uvicorn em `0.0.0.0:47890`, por
+  um launcher de uma linha (o script `infra/run_webhook_server.py` fixa 127.0.0.1).
+- O agente lê o Loki pelo nome: `AIOPS_LOKI_URL=http://aiops108-loki:3100`.
+- O contact point do Grafana passa a ser `http://aiops108-agent:47890/webhook`.
+- Túnel -R e webhook do M5 encerrados (não são mais necessários).
+- **Inalterados:** os 3 bugs, as causas esperadas, o critério (≥ 2 de 3) e a regra
+  de parada.
