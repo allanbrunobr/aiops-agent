@@ -126,7 +126,7 @@ def test_verification_is_explicit_not_verified(result: dict) -> None:
     # Sem snapshots reais de saúde, V1 não pode afirmar sucesso: registra
     # not_verified em vez de omitir a seção (measured-only, igual ao V0).
     ver = result["stages"]["verification"]
-    assert ver["result"] == "not_verified"
+    assert ver["result"] == ver["verification_mode"] == "not_verified"
     assert {"result", "health_delta", "message"} <= set(ver)
 
 

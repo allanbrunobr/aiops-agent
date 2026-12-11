@@ -312,7 +312,7 @@ def make_tnr_node(config: AppConfig) -> Callable[[IncidentState], IncidentState]
                     "health_delta": 0.0,
                     "message": "TNR not verified: no post-action health "
                     "measurement (the action was not executed)",
-                    "verification_mode": "measured",
+                    "verification_mode": "not_verified",
                 }
             metadata = with_transition(
                 state.metadata,

@@ -59,10 +59,10 @@ class TestHelpShowsExitCodes:
         help_text = parser.format_help()
 
         assert "Exit codes:" in help_text
-        assert "0  Pipeline resolved successfully" in help_text
+        assert "0  RESOLVED:" in help_text
         assert "1  Invalid arguments, or an unrecoverable error" in help_text
-        assert "2  TNR regression detected" in help_text
-        assert "3  Safety blocked action" in help_text
+        assert "2  FAILED:" in help_text
+        assert "3  AWAITING_APPROVAL:" in help_text
 
 
 class _FakeEngine:

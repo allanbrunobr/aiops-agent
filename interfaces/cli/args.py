@@ -36,10 +36,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser = _CliParser(
         description="AIOps Agent - Agentic Incident Response Demo",
         epilog="""Exit codes:
-  0  Pipeline resolved successfully (TNR verified, no human gate left)
+  0  RESOLVED: no action pending, measured success or approved read-only action
   1  Invalid arguments, or an unrecoverable error in a stage
-  2  TNR regression detected (post-health worse than pre-health)
-  3  Safety blocked action (human approval required)""",
+  2  FAILED: TNR regression, rollback or verification error
+  3  AWAITING_APPROVAL: unverified proposal or human review required""",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
