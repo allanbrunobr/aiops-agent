@@ -30,6 +30,7 @@ class PipelineRunner:
         engine: Any = None,
         config: Any = None,
         notifier: Any = None,
+        draft_dir: str | None = None,
     ) -> None:
         self._slots_free = max_concurrent
         self._queue: asyncio.Queue[NormalizedAlert] = asyncio.Queue(maxsize=max_queued)
@@ -39,6 +40,8 @@ class PipelineRunner:
         self._engine = engine
         self._config = config
         self._notifier = notifier
+        # AIOPS-100: local markdown card draft per run (None = disabled).
+        self._draft_dir = draft_dir
         self._active_count: int = 0
         self._active_lock = asyncio.Lock()
         self._admit_lock = asyncio.Lock()
@@ -200,9 +203,19 @@ class PipelineRunner:
         estado persistido, postmortem gerado e notificação Slack (se wired).
         """
         from app.builders import build_pipeline
-        from data.sample_incident import create_incident
+        from interfaces.http.webhook.telemetry_fixtures import resolve_telemetry
 
-        incident = create_incident()
+        # SIMULATED TELEMETRY (AIOPS-100): the webhook has no series, so a
+        # registered simulated scenario is picked per alert (label/service),
+        # falling back to the old fixed sample. See telemetry_fixtures.py.
+        fixture = resolve_telemetry(alert)
+        incident = fixture.incident
+        telemetry_source = fixture.source_label
+        bound_log.info(
+            "pipeline.telemetry_fixture",
+            telemetry_source=telemetry_source,
+            reason=fixture.reason,
+        )
         state = IncidentState(
             incident_id=alert.correlation_id,
             correlation_id=alert.correlation_id,
@@ -218,7 +231,7 @@ class PipelineRunner:
                     "metrics": incident.metrics,
                     "traces": incident.traces,
                 },
-                "telemetry_source": "simulated-sample",
+                "telemetry_source": telemetry_source,
             },
         )
 
@@ -271,9 +284,23 @@ class PipelineRunner:
             "pipeline.executed",
             root_cause=diagnosis.get("root_cause"),
             safety_verdict=final.safety_verdict,
-            telemetry_source="simulated-sample",
+            telemetry_source=telemetry_source,
             duration_ms=round(duration_ms, 1),
         )
+
+        if self._draft_dir:
+            from interfaces.http.webhook.card_draft import write_card_draft
+
+            draft = write_card_draft(
+                self._draft_dir,
+                alert,
+                diagnosis,
+                telemetry_source=telemetry_source,
+                telemetry_reason=fixture.reason,
+                safety_verdict=final.safety_verdict,
+                duration_ms=round(duration_ms, 1),
+            )
+            bound_log.info("pipeline.card_draft_written", path=str(draft))
 
         if self._notifier is not None:
             await self._notifier.on_event(

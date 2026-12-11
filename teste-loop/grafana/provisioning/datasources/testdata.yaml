@@ -1,0 +1,7 @@
+apiVersion: 1
+datasources:
+  - name: TestData
+    uid: aiops100-testdata
+    type: grafana-testdata-datasource
+    access: proxy
+    isDefault: true
