@@ -203,12 +203,26 @@ class PipelineRunner:
         estado persistido, postmortem gerado e notificação Slack (se wired).
         """
         from app.builders import build_pipeline
-        from interfaces.http.webhook.telemetry_fixtures import resolve_telemetry
+        from interfaces.http.webhook.loki_telemetry import (
+            LokiTelemetry,
+            fetch_loki_telemetry,
+            wants_loki,
+        )
+        from interfaces.http.webhook.telemetry_fixtures import (
+            TelemetryFixture,
+            resolve_telemetry,
+        )
 
         # SIMULATED TELEMETRY (AIOPS-100): the webhook has no series, so a
         # registered simulated scenario is picked per alert (label/service),
         # falling back to the old fixed sample. See telemetry_fixtures.py.
-        fixture = resolve_telemetry(alert)
+        # AIOPS-108: alerts labelled aiops_telemetry=loki use REAL log lines
+        # pulled from Loki instead of a simulated fixture.
+        fixture: LokiTelemetry | TelemetryFixture
+        if wants_loki(alert):
+            fixture = await asyncio.to_thread(fetch_loki_telemetry, alert)
+        else:
+            fixture = resolve_telemetry(alert)
         incident = fixture.incident
         telemetry_source = fixture.source_label
         bound_log.info(

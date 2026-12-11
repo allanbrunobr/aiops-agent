@@ -41,10 +41,27 @@ def write_card_draft(
     labels = "\n".join(f"  - `{k}`: `{v}`" for k, v in sorted(tags.items())) or "  - (none)"
     ev_lines = "\n".join(f"- {e}" for e in evidence) or "- (no evidence returned)"
 
+    is_real = telemetry_source.startswith("loki:")
+    kind = "REAL (logs do Loki local)" if is_real else "SIMULADA"
+    if is_real:
+        repro = (
+            f"1. Telemetria do incidente: logs reais puxados do Loki `{telemetry_source}`\n"
+            f"   (escolhido por: {telemetry_reason}). Metricas/traces: nenhum.\n"
+            "   Reproduzir: subir o servico de brinquedo da rodada (teste-loop/aiops-108/) e consultar o mesmo seletor."
+        )
+        simulated = "- nada: os logs vem do Loki; o alerta vem do Grafana por LogQL."
+    else:
+        repro = (
+            f"1. Telemetria do incidente: cenario simulado `{telemetry_source}`\n"
+            f"   (escolhido por: {telemetry_reason}).\n"
+            "   Reproduzir offline: `python -c \"import data.sample_incident; from data.registry import get_scenario; get_scenario('<cenario>')(<seed>)\"`."
+        )
+        simulated = f"- logs/metricas/traces: gerados pelo cenario `{telemetry_source}` (nao vem do Grafana)."
+
     body = f"""# [DRAFT] {alert.title} — {alert.service or 'unknown service'}
 
 > RASCUNHO LOCAL gerado pelo aiops-agent (modo no-llm). Nao e card real; nada
-> foi enviado ao Jira/Slack. Telemetria: **SIMULADA** (`{telemetry_source}`).
+> foi enviado ao Jira/Slack. Telemetria: **{kind}** (`{telemetry_source}`).
 
 ## Alerta
 - correlation_id: `{alert.correlation_id}`
@@ -69,15 +86,13 @@ def write_card_draft(
 {ev_lines}
 
 ## Passos de reproducao (PoC local)
-1. Telemetria do incidente: cenario simulado `{telemetry_source}`
-   (escolhido por: {telemetry_reason}).
-   Reproduzir offline: `python -c "import data.sample_incident; from data.registry import get_scenario; get_scenario('<cenario>')(<seed>)"`.
+{repro}
 2. Subir o webhook local: `GRAFANA_WEBHOOK_TOKEN=test-grafana-token-local AIOPS_DRAFT_DIR=teste-loop/rascunhos python infra/run_webhook_server.py`.
 3. Disparar o alerta `{alert.title}` (Grafana local ou `infra/test-webhook.sh`).
 4. Conferir este rascunho em `teste-loop/rascunhos/`.
 
 ## O que e simulado
-- logs/metricas/traces: gerados pelo cenario `{telemetry_source}` (nao vem do Grafana).
+{simulated}
 - o alerta em si (labels/horario) vem do webhook recebido.
 """
     path.write_text(body, encoding="utf-8")
