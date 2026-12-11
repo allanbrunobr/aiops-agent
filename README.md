@@ -459,7 +459,7 @@ Available markers: `unit`, `integration`, `snapshot` and `slow`, defined in `pyp
 
 The tests in `tests/rust/` require the [Rust extension](#rust-extension-optional) to be built. Without it, run `python -m pytest tests/ --ignore=tests/rust`. The performance benchmark only passes with the `--release` build.
 
-The [`.github/workflows/ci.yml`](.github/workflows/ci.yml) workflow checks lint and types, unit tests, integration and snapshots, real RAG, and the Rust extension (format, Clippy, tests and Python parity). The real-RAG job downloads and caches embedding models; no LLM API key is required.
+The [`.github/workflows/ci.yml`](.github/workflows/ci.yml) workflow checks lint and types, unit tests, integration and snapshots, real RAG, and the Rust extension (format, Clippy, tests and Python parity). A security job checks locked dependencies with pip-audit and cargo audit, and scans Python with Bandit. The real-RAG job downloads and caches embedding models; no LLM API key is required.
 
 To reproduce CI locally:
 
