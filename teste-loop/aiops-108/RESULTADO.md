@@ -101,3 +101,52 @@ Conteúdo do Loki por serviço, conferido antes da limpeza (consulta de 1 h):
 - Túnel `ssh -R` e webhook do M5 encerrados às 16:28. Diretório de staging em
   /tmp removido.
 - Nenhuma imagem baixada, nada instalado, nenhum push ou PR, nenhuma mensagem externa.
+
+## Errata e adendo pós-revisão (2026-12-11, após a revisão term_d53fcd88)
+Seção acrescentada depois do commit `7da1462`. O texto acima e o PLANO.md
+**não foram reescritos**: as correções ficam só aqui.
+
+### E1. 1ª tentativa de subir o `aiops108-agent` falhou (omitida acima)
+A primeira subida do agente no M1 quebrou no import. Eu não tinha copiado o
+pacote `application/` para dentro do container. Trecho do início de
+`teste-loop/aiops-108/agent-server.log`:
+
+```
+Traceback (most recent call last):
+  File "<string>", line 3, in <module>
+  File "/aiops/infra/run_webhook_server.py", line 28, in <module>
+    import interfaces.http.webhook.normalizers.databricks  # noqa: F401
+  File "/aiops/interfaces/http/webhook/normalizers/databricks.py", line 9, in <module>
+    from application.ports.credential_provider import CredentialProvider
+ModuleNotFoundError: No module named 'application'
+```
+
+Correção: copiei `application/` e `auth/` com `docker cp` e reiniciei o mesmo
+container. A 2ª subida foi às 16:29:02 -03 (`webhook_server.started` 19:29:03Z),
+antes de subir o 1º serviço de brinquedo (16:29:47). A falha aconteceu entre o
+commit `9bff454` (16:28:34) e 16:29:02. Nenhum alerta chegou durante a falha,
+porque nenhum serviço de brinquedo estava no ar. O placar não muda.
+
+### E2. Horários corrigidos (fonte: `git log`, horário do commit)
+| Onde | Texto original | Correto |
+|---|---|---|
+| PLANO.md, linha 3 | "Escrito em: 2026-12-11 ~15:45 -03" | escrito antes do commit `3d09363` às **15:43:34 -03** (o "~15:45" ficou adiantado) |
+| PLANO.md, título do ADENDO 1 | "(16:3x -03, ANTES de qualquer disparo)" | commit `9bff454` às **16:28:34 -03**; o 1º disparo (subida do toy-r1) foi às 16:29:47, então "antes de qualquer disparo" vale |
+| RESULTADO.md, Limpeza | "Túnel `ssh -R` e webhook do M5 encerrados às 16:28" | encerrados logo antes do commit `fc743c1` (**16:27:47 -03**) |
+
+Observação: os containers `aiops108-loki` e `aiops108-grafana` já estavam no ar
+quando o ADENDO 1 foi escrito (subiram depois de `78b6a54`). O ADENDO garante
+"antes de qualquer disparo", não "antes de qualquer container". A condição
+original do PLANO (escrito antes de subir qualquer coisa) vale só para o
+commit `3d09363`.
+
+### E3. Código mudou depois das rodadas
+As 3 rodadas rodaram com `loki_telemetry.py` como estava em `fc743c1`
+(`direction=forward`, sem validação de esquema na URL). Depois da revisão
+entraram: só http/https em `AIOPS_LOKI_URL`, aviso ao usar o padrão
+127.0.0.1:3108, `LokiFetchError` também para payload inesperado, aviso com zero
+linhas, `direction=backward` com ordenação depois, e a remoção do `except`
+morto. Testes em `tests/webhook_ingest/test_loki_telemetry.py`.
+Efeito esperado nos resultados: nenhum. As rodadas trouxeram 202, 592 e 82
+linhas, todas abaixo do `limit` de 2000, então forward e backward devolvem o
+mesmo conjunto. **Não reexecutei** o loop com o código novo.
