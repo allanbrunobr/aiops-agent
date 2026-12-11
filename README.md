@@ -165,8 +165,8 @@ cp .env.example .env.local
 ### First run
 
 ```bash
-# Heuristic mode: no LLM calls, no cost
-python main.py --no-llm
+# Offline demo after installation: no API call or model download
+python main.py --no-llm --no-rag
 
 # Full pipeline with Claude
 python main.py
@@ -174,7 +174,7 @@ python main.py
 
 The default scenario (`payment-pool-exhaustion`) simulates connection pool exhaustion in `payment-svc` after a faulty deploy. The result is rendered in the terminal with `rich`, and the postmortem is written to `output/`.
 
-- On the first run, the embedding model (`all-MiniLM-L6-v2`) is downloaded from Hugging Face. Use `--no-rag` to skip this step or to run offline.
+- On the first run **with RAG enabled**, the embedding model (`all-MiniLM-L6-v2`) is downloaded from Hugging Face. Use `--no-rag` to skip this step or to run offline.
 - In the default scenario, the CLI ends with **exit code `3`**. This is expected: the proposed mitigation has medium risk and waits for human approval. See [Exit codes](#cli-usage).
 
 ---

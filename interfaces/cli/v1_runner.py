@@ -311,7 +311,7 @@ def run_v1(args: argparse.Namespace) -> int:
     from app.builders import build_engine, build_pipeline, build_rag
     from blueprint.engine import LLMCallLimitExceeded, PipelineAborted
     from config.loader import load_config as load_app_config
-    from core.logging import configure_logging, get_logger
+    from core.logging import get_logger
 
     load_local_env()
 
@@ -319,7 +319,6 @@ def run_v1(args: argparse.Namespace) -> int:
 
     # 1. Configuracao e logging
     app_config = load_app_config(args.config)
-    configure_logging()
 
     log.info(
         "main.started", no_llm=args.no_llm, no_rag=args.no_rag, compact=args.compact

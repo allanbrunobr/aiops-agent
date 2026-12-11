@@ -139,8 +139,8 @@ cp .env.example .env.local
 ### Primeira execução
 
 ```bash
-# Modo heurístico: sem chamadas ao LLM e sem custo
-python main.py --no-llm
+# Demo offline após a instalação: sem API nem download de modelo
+python main.py --no-llm --no-rag
 
 # Pipeline completo com Claude
 python main.py
@@ -148,7 +148,7 @@ python main.py
 
 O cenário padrão (`payment-pool-exhaustion`) simula o esgotamento do pool de conexões do `payment-svc` após um deploy defeituoso. O resultado é exibido no terminal com `rich`, e o postmortem é gravado em `output/`.
 
-- Na primeira execução, o modelo de embeddings (`all-MiniLM-L6-v2`) é baixado do Hugging Face. Use `--no-rag` para pular essa etapa ou para rodar sem internet.
+- Na primeira execução **com RAG habilitado**, o modelo de embeddings (`all-MiniLM-L6-v2`) é baixado do Hugging Face. Use `--no-rag` para pular essa etapa ou para rodar sem internet.
 - No cenário padrão, a CLI termina com **código de saída `3`**. Isso é esperado: a mitigação proposta tem risco médio e fica aguardando aprovação humana. Consulte [Códigos de saída](#uso-da-cli).
 
 ---
