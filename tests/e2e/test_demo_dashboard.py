@@ -1,6 +1,6 @@
 """Playwright E2E: demo dashboard renders, controls work, live WS frames update.
 
-Run on the CI host (M1):
+Run on a CI host:
     .venv/bin/python -m pytest tests/e2e -m e2e --timeout=120
 
 Requires playwright + chromium and internet for the CDN chart assets.

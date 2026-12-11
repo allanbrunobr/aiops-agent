@@ -8,14 +8,14 @@ wheel para linux x86_64/arm64 e macOS arm64. Escolha o caminho pela máquina:
 |------|---------|------------|
 | **CI (ubuntu-latest, x86_64)** | job `real-rag` em `.github/workflows/ci.yml` | automático a cada push; cache HF |
 | **Intel-Mac (container linux/amd64)** | `scripts/real-rag-docker.sh [args pytest]` | build e execução no container; **nunca** instalar torch nativo no Intel |
-| **Nativo arm64 (M5)** | `.venv/bin/python -m pytest tests/ -m real_rag -v` | direto no venv local |
+| **Runner nativo arm64** | `.venv/bin/python -m pytest tests/ -m real_rag -v` | direto no venv local |
 
 ## Container (Intel-Mac)
 
 ```bash
 scripts/real-rag-docker.sh                 # roda pytest tests/ -m real_rag -v
 scripts/real-rag-docker.sh -k roundtrip    # args extras vão ao pytest
-DOCKER="docker --context m1-docker" scripts/real-rag-docker.sh   # Docker remoto
+DOCKER="docker --context remote-ci" scripts/real-rag-docker.sh   # Docker remoto
 ```
 
 - `docker/real-rag.Dockerfile`: `python:3.12-slim` em `linux/amd64`,

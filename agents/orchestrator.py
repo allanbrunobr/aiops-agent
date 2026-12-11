@@ -447,7 +447,7 @@ class AgentOrchestrator:
         conta chamadas reais ao provider e levanta ``LLMBudgetExceeded``, que ABORTA
         o run (``except LLMBudgetExceeded: raise`` nos call sites + engine). O contador
         interno por-run NÃO deve pré-emptar o wrapper — isso degradava para heurística
-        antes do abort (bug provado no M1 em 2026-11-18). O contador interno só se
+        antes do abort (regressão coberta pelos testes de orçamento). O contador interno só se
         aplica a clientes sem wrapper (ex.: testes com client direto).
         """
         if not getattr(type(self.client), "is_budget_wrapper", False):

@@ -26,17 +26,16 @@ fluxo ao vivo por WebSocket.
 - **Browser:** chromium headless (baixado pelo Playwright, ~107 MiB).
 - **Rede:** `index.html` carrega uPlot / ECharts / GSAP de `cdn.jsdelivr.net`;
   os testes de dashboard esperam essas libs (`wait_for_chart_libs`). Sem acesso
-  à CDN, `initCharts` falha — rode num host com internet (M1) ou vendorize os
+  à CDN, `initCharts` falha — rode num runner com internet ou vendorize os
   assets como follow-up para tornar a suíte hermética.
-- **Host:** rodar no **M1** (`ssh m1-docker`, repo `/tmp/iago-ci-m5/aiops-agent`).
-  Nada pesado no M5. O servidor de demo sobe como subprocesso em porta efêmera,
+- **Host:** use um runner de testes dedicado. O servidor de demo sobe como subprocesso em porta efêmera,
   modo dev aberto (sem `AIOPS_DEMO_TOKEN`) para os testes de browser; um segundo
   servidor com token configurado cobre os testes negativos de auth.
 
 ## Como rodar
 
 ```bash
-# no M1, dentro do repo
+# no runner, a partir da raiz do repositório
 .venv/bin/python -m pytest tests/e2e -m e2e --timeout=120
 ```
 

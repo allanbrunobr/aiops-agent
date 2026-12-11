@@ -1,8 +1,7 @@
 # Dependências de ML: `transformers`, `sentence-transformers` e `torch`
 
 **Atualização de 23/11/2026 — hold RESOLVIDO.** Os bumps de segurança foram
-mergeados em `main` (`3d48c0f`) e validados com RAG real num container linux x86_64
-no M1. A nota original de 14/11/2026 (por que #23/#24 estavam em hold) está preservada
+mergeados em `main` (`3d48c0f`) e validados com RAG real num container linux x86_64. A nota original de 14/11/2026 (por que #23/#24 estavam em hold) está preservada
 no fim, como histórico.
 
 ## Estado na `main` (`3d48c0f`)
@@ -37,7 +36,7 @@ no fim, como histórico.
 4. **Intel macOS não roda o stack seguro.** O `torch` dropou macOS Intel após 2.2.2; não há
    wheel `torch>=2.4` para Intel Mac. A validação/CI tem de ser linux x86_64 ou Mac arm64.
 
-## Validação (M1, container linux x86_64, config lockada)
+## Validação (container linux x86_64, config lockada)
 
 `uv sync --frozen --all-groups` num venv fresh (não install exploratório):
 `torch` 2.13.0+cu130, `transformers` 5.23.0, `sentence-transformers` 5.7.0, `faiss-cpu` 1.16.0 (CPU).
@@ -106,8 +105,8 @@ resultado não mostrava que as atualizações funcionam.
 
 1. Num único PR, subir juntos `sentence-transformers` (versão que aceite `transformers` 5) e
    `transformers` (`>=5.10`), regenerar `uv.lock`. ✓ (`417a3a2`)
-2. Rodar a suíte completa com RAG real (modelo baixado + FAISS `--rebuild-rag`) no M1, não no
-   M5. ✓ (container linux x86_64 no M1; revelou e corrigiu a quebra `num_workers`)
+2. Rodar a suíte completa com RAG real (modelo baixado + FAISS `--rebuild-rag`) num runner dedicado.
+   ✓ (container linux x86_64; revelou e corrigiu a quebra `num_workers`)
 3. Tratar o `torch` (#24) após decidir CUDA 13 vs CPU. ✓ — acabou acoplado ao fix do
    `transformers` (exige `torch>=2.6`); subiu-se para 2.13. CUDA 13 só pesa no linux CI;
    Mac arm64 é CPU/MPS. ✓ (`3d48c0f`)

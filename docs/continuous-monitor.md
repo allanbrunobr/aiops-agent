@@ -84,7 +84,7 @@ recall por kind e taxa de falso alarme por kind negativo.
 
 Mesmo com 50 seeds, **todas** as séries vêm de geradores internos
 (`data/hpa_saturation_scenario.py`, `scripts/backtest_predictive.py`). Leia os números acima
-com estas limitações (review: `MEDIUM-1` e `LOW-3` em [`review-qwen-result.md`](review-qwen-result.md)):
+com estas limitações:
 
 - **Circularidade (LOW-3).** Gerador e detector compartilham pressupostos: o cenário é construído
   com um padrão de falha claro, para ser detectável, e o detector é avaliado nele. O número mede
