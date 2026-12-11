@@ -381,7 +381,7 @@ Build the optional Rust extension with the same interpreter you use to run tests
 maturin build --release --interpreter .venv/bin/python --manifest-path rust/Cargo.toml
 ```
 
-`tests/rust` is skipped when `_aiops_rust` is not installed. There is no lockfile: a freeze taken on one OS would pin wheels the Linux CI cannot install. Minimum versions stay in `requirements.txt`.
+`tests/rust` is skipped when `_aiops_rust` is not installed. `uv.lock` records the resolved dependencies; use `uv sync --frozen` to reproduce them.
 
 | Variable | Purpose | Required |
 |----------|---------|----------|
@@ -459,11 +459,7 @@ Available markers: `unit`, `integration`, `snapshot` and `slow`, defined in `pyp
 
 The tests in `tests/rust/` require the [Rust extension](#rust-extension-optional) to be built. Without it, run `python -m pytest tests/ --ignore=tests/rust`. The performance benchmark only passes with the `--release` build.
 
-The [`.github/workflows/ci.yml`](.github/workflows/ci.yml) workflow runs three jobs in parallel, with no API keys and no model downloads:
-
-1. **Unit Tests**: minimal dependencies.
-2. **Integration & Snapshot Tests**: full dependencies.
-3. **Rust Build & PyO3 Extension**: `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, extension build and full suite.
+The [`.github/workflows/ci.yml`](.github/workflows/ci.yml) workflow checks lint and types, unit tests, integration and snapshots, real RAG, and the Rust extension (format, Clippy, tests and Python parity). The real-RAG job downloads and caches embedding models; no LLM API key is required.
 
 To reproduce CI locally:
 

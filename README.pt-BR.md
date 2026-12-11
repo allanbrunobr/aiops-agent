@@ -347,11 +347,7 @@ Marcadores disponíveis: `unit`, `integration`, `snapshot` e `slow`, definidos e
 
 Os testes em `tests/rust/` exigem a [extensão Rust](#extensão-rust-opcional) compilada. Sem ela, rode `python -m pytest tests/ --ignore=tests/rust`. O benchmark de desempenho só passa com o build `--release`.
 
-O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) executa três jobs em paralelo, sem chaves de API nem download de modelos:
-
-1. **Unit Tests**: dependências mínimas.
-2. **Integration & Snapshot Tests**: dependências completas.
-3. **Rust Build & PyO3 Extension**: `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, build da extensão e suíte completa.
+O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) verifica lint e tipos, testes unitários, integração e snapshots, RAG real e a extensão Rust (formatação, Clippy, testes e paridade com Python). O job de RAG real baixa e armazena os modelos de embeddings em cache; não precisa de chave de LLM. Use `uv sync --frozen` para reproduzir as versões de `uv.lock`.
 
 Para reproduzir o CI localmente:
 
