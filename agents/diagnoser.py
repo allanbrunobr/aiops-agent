@@ -90,17 +90,19 @@ Respond ONLY with valid JSON (no markdown, no extra text):
 _HEUR_LEVELS = ("ERROR", "FATAL", "WARN", "WARNING")
 _RE_FD_LEAK = re.compile(
     r"too many open files|\bemfile\b|\benfile\b|errno 24\b"
-    r"|file descriptors? (?:\w+ )?(?:exhaust|limit|leak)|\bnofile\b"
+    r"|file descriptors? (?:\w+ )?(?:exhaust|limit|leak)"
+    r"|\b(?:nofile|open files?)(?: limit)? (?:reached|exceeded|exhausted)"
 )
 _RE_DEADLOCK = re.compile(
-    r"deadlock|lock wait timeout|lock timeout|lock acquisition timed out"
-    r"|could not (?:obtain|acquire) (?:a |the )?lock|waiting for (?:a |the )?lock"
-    r"|lock not available"
+    r"deadlock|\block (?:wait )?timeout|\block acquisition timed out"
+    r"|could not (?:obtain|acquire) (?:a |the )?lock|waiting for (?:a |the )?lock\b"
+    r"|\block not available"
 )
 _RE_TIMEOUT = re.compile(r"timed out|timeout")
 _RE_INTERNAL_WAIT = re.compile(
-    r"waiting for (?:the )?(?:result|worker|completion|lock)"
-    r"|queue (?:depth|size)|backlog|pending="
+    r"waiting for (?:a |an |the )?(?:free |available |idle )?"
+    r"(?:result|worker|completion|lock|slot|executor)"
+    r"|queue (?:depth|size)|backlog|pending=|\d+ (?:tasks?|jobs?|items?) pending"
 )
 _RE_NETWORK = re.compile(
     r"connect|connection|\bhost\b|socket|upstream|\bdns\b|read timeout|gateway"
@@ -110,9 +112,21 @@ _RE_OVERLOAD = re.compile(
     r"\b(?:503|429)\b|overloaded|too many requests|service unavailable"
     r"|rate.?limit|throttl"
 )
+# Negações e tentativa única não contam como retry (removidas antes do teste).
+_RE_RETRY_NEG = re.compile(
+    r"\b(?:no|without|not|never|won't|will not) retr\w*|\b(?:1|one|single) attempt\b"
+)
 _RE_RETRY = re.compile(r"\bretr(?:y|ying|ies|ied)\b|\battempts?\b")
+# Contagens: "attempt 3/5", "retry 4 of 6", "after 5 attempts|retries".
+_RE_RETRY_COUNT = re.compile(
+    r"\b(?:attempt|retry)\s+(\d+)\s*(?:/|of)\s*(\d+)"
+    r"|\bafter\s+(\d+)\s+(?:attempts|retries|tries)\b"
+)
+_RETRY_N_MIN = 3  # PLANO: retries repetidos = N >= 3 tentativas
+# Backoff explícito. "delay" sozinho ("high delay") não conta.
 _RE_BACKOFF = re.compile(
-    r"backoff|back-off|retrying in \d|retry in \d|jitter|sleeping|\bdelay"
+    r"backoff|back-off|jitter|retr(?:y|ying) (?:in|after) \d"
+    r"|sleep(?:ing)? (?:for )?\d|delay(?:ed|ing)? (?:of |for |by )?\d|retry delay"
 )
 _RETRY_STORM_MIN = 10  # linhas de retry contra dependência sobrecarregada
 _COMPOSITE_DEADLOCK_MIN = 3  # timeouts esperando trabalho interno
@@ -123,8 +137,19 @@ def _heur_text(tpl) -> str:
     return f"{tpl.template} {samples}".lower()
 
 
+def _retry_signal(text: str) -> bool:
+    """Retry repetido: palavra de retry (sem negação) e, se houver contagem, N >= 3."""
+    text = _RE_RETRY_NEG.sub(" ", text)
+    if not _RE_RETRY.search(text):
+        return False
+    counts = [int(g) for m in _RE_RETRY_COUNT.finditer(text) for g in m.groups() if g]
+    if counts:
+        return max(counts) >= _RETRY_N_MIN
+    return bool(re.search(r"\bretr(?:ying|ied|ies)\b", text))
+
+
 def _detect_extra_family(templates, primary_service: str):
-    """Retorna (root_cause, evidence) para fd leak, deadlock ou retry storm.
+    """Retorna (root_cause, evidence, confidence) para fd leak, deadlock ou retry storm.
 
     ``None`` se nenhuma família casar. Ordem: fd leak (sinal inequívoco),
     deadlock explícito, retry storm, deadlock composto (timeout esperando fila
@@ -132,6 +157,7 @@ def _detect_extra_family(templates, primary_service: str):
     """
     fd, dl_strong, dl_comp, storm = [], [], [], []
     storm_count = 0
+    backoff_seen = False  # backoff em qualquer linha de retry do incidente
     for tpl in templates:
         if tpl.level not in _HEUR_LEVELS:
             continue
@@ -149,37 +175,42 @@ def _detect_extra_family(templates, primary_service: str):
             and not _RE_NETWORK.search(text)
         ):
             dl_comp.append(ev)
-        if (
-            _RE_OVERLOAD.search(text)
-            and _RE_RETRY.search(text)
-            and not _RE_BACKOFF.search(text)
-        ):
-            storm.append(ev)
-            storm_count += tpl.count
+        if _RE_OVERLOAD.search(text) and _retry_signal(text):
+            if _RE_BACKOFF.search(text):
+                backoff_seen = True
+            else:
+                storm.append(ev)
+                storm_count += tpl.count
     svc = primary_service
     if fd:
         return (
             f"File descriptor leak (EMFILE / Too many open files) in {svc}: files "
             "or sockets opened and not closed until the nofile limit",
             [f"FD exhaustion: {e}" for e in fd],
+            "medium",
         )
     if dl_strong:
         return (
             f"Deadlock or lock contention in {svc} (lock waits / deadlock reported "
             "by the lock manager)",
             [f"Lock wait: {e}" for e in dl_strong],
+            "medium",
         )
-    if storm and storm_count >= _RETRY_STORM_MIN:
+    if storm and storm_count >= _RETRY_STORM_MIN and not backoff_seen:
         return (
             f"Retry storm in {svc}: retries without backoff amplify load on an "
             "overloaded dependency (503/429)",
             [f"Retries vs overloaded dependency: {e}" for e in storm],
+            "medium",
         )
     if dl_comp:
         return (
             f"Deadlock or lock contention in {svc} (requests time out waiting on "
             "an internal lock/queue with no progress)",
             [f"Stalled work: {e}" for e in dl_comp],
+            # Inferido (sem a palavra lock/deadlock): starvation e fila lenta dão
+            # o mesmo log, então não sobe a confiança.
+            "low",
         )
     return None
 
@@ -1050,10 +1081,11 @@ class DiagnosisAgent:
 
         # Famílias extras (AIOPS-110) só quando pool/memória não casaram, para
         # não mudar o resultado das regras existentes.
+        extra_confidence = None
         if not known_pattern_matched:
             extra = _detect_extra_family(report.log_templates, primary_service)
             if extra is not None:
-                root_cause, extra_evidence = extra
+                root_cause, extra_evidence, extra_confidence = extra
                 evidence = extra_evidence + evidence
                 known_pattern_matched = True
 
@@ -1070,7 +1102,7 @@ class DiagnosisAgent:
 
         # Confidence depende de padrões reconhecidos: "medium" se match, "low" se não.
         if known_pattern_matched:
-            confidence = "medium"
+            confidence = extra_confidence or "medium"
         else:
             confidence = "low"
             if serialization_signals:
