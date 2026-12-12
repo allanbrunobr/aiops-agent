@@ -70,6 +70,11 @@ def _function(tree: ast.Module, name: str) -> ast.AST:
     )
 
 
+def test_cli_runner_preserves_entrypoint_log_level():
+    tree = ast.parse((ROOT / "interfaces/cli/v1_runner.py").read_text())
+    assert not _calls_configure_logging(_function(tree, "run_v1"))
+
+
 def _main_guard(tree: ast.Module) -> ast.AST:
     return next(
         n
@@ -82,9 +87,6 @@ def _main_guard(tree: ast.Module) -> ast.AST:
     "path,where",
     [
         ("main.py", "main"),
-        # main_v1 agora é alias de interfaces.cli.v1_runner.run_v1 (refactor F5):
-        # o entrypoint V1 configura logging lá.
-        ("interfaces/cli/v1_runner.py", "run_v1"),
         ("interfaces/demo/server.py", "main"),
         ("interfaces/http/__main__.py", "main"),
         ("interfaces/mcp/server.py", "__main__"),

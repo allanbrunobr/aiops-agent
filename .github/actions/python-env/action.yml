@@ -1,0 +1,22 @@
+name: Locked Python environment
+description: Install the selected dependency groups without building the optional Rust wheel.
+inputs:
+  groups:
+    description: uv group selection (provided by the workflow)
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@94527f2e458b27549849d47d273a16bec83a01e9 # v7
+      with:
+        version: '0.12.17'
+        python-version: '3.12'
+    - shell: bash
+      env:
+        GROUP_ARGS: ${{ inputs.groups }}
+      run: |
+        uv lock --check
+        read -ra groups <<< "$GROUP_ARGS"
+        uv sync --frozen --no-install-project "${groups[@]}"
+        echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+        echo "VIRTUAL_ENV=$PWD/.venv" >> "$GITHUB_ENV"

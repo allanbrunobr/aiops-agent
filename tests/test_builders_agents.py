@@ -118,6 +118,7 @@ def test_v1_diagnoser_node_detects_with_config_and_reuses_detection(monkeypatch)
     from datetime import datetime, timezone
 
     from blueprint.adapters.pipeline_nodes import make_diagnoser_node
+    from core.agent_telemetry import AgentTelemetry
     from domain.alert import NormalizedAlert
     from domain.incident_state import IncidentState
 
@@ -154,10 +155,11 @@ def test_v1_diagnoser_node_detects_with_config_and_reuses_detection(monkeypatch)
             "is_incident": True,
             "severity": "high",
         }
-        new_state = make_diagnoser_node(cfg)(state)
+        telemetry = AgentTelemetry()
+        new_state = make_diagnoser_node(cfg, telemetry=telemetry)(state)
 
     b_det.assert_called_once_with(cfg)
-    b_orch.assert_called_once_with(cfg)
+    b_orch.assert_called_once_with(cfg, telemetry=telemetry)
     fake_orch.run.assert_called_once()
     assert fake_orch.run.call_args.kwargs["detection"] == {
         "is_incident": True,

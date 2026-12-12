@@ -1,5 +1,5 @@
-# Instalado pelo CI (pip install -r requirements.txt).
-# Espelho de pyproject.toml: [project].dependencies + [dependency-groups].
+# Runtime para usuários do pip. O CI usa uv.lock.
+# Espelho de pyproject.toml: [project].dependencies.
 # tests/test_packaging_consistency.py falha se os dois divergirem.
 
 # --- Runtime ---
@@ -42,17 +42,3 @@ mcp>=1.30.0,<2.0.0
 httpx>=0.28.1
 PyJWT>=2.15.1
 cryptography>=50.0.2
-
-# --- Grupo build ---
-maturin>=1.15.0,<2.0
-
-# --- Grupo test ---
-pytest>=9.1.1
-pytest-mock>=3.17.0
-pytest-asyncio>=1.4.0
-anyio[trio]>=4.15.1
-
-# --- Grupo dev ---
-ruff>=0.17.5
-mypy>=2.4.1
-pytest-cov>=7.1.0

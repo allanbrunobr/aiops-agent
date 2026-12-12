@@ -102,12 +102,15 @@ class WebhookConfig(BaseModel):
     enabled: bool = False
     host: str = "127.0.0.1"
     port: int = 47890
+    requests_per_minute: int = 120  # por processo, inclusive pedidos sem autenticação
     max_payload_bytes: int = 1_048_576  # acima disso o webhook responde 413
     dedup_window_seconds: int = 300  # janela de dedup por fingerprint do alerta
     max_concurrent_pipelines: int = 3  # PipelineRunner: execuções simultâneas
     max_queued_alerts: int = 10  # PipelineRunner: fila antes de 503
 
-    @field_validator("max_payload_bytes", "max_concurrent_pipelines")
+    @field_validator(
+        "max_payload_bytes", "max_concurrent_pipelines", "requests_per_minute"
+    )
     @classmethod
     def positive(cls, v: int) -> int:
         """Must be > 0."""
@@ -193,7 +196,7 @@ class OAuthClientConfig(BaseModel):
     scopes: list[str] = []
     secret: str = ""
     # SHA-256 (hex) do segredo do cliente p/ autenticação no /auth/authorize.
-    # Vazio = cliente public (PKCE-only). Guarda o hash, nunca o segredo.
+    # Vazio = cliente não autentica via OAuth. Guarda o hash, nunca o segredo.
     secret_sha256: str = ""
 
 

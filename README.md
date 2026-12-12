@@ -165,8 +165,8 @@ cp .env.example .env.local
 ### First run
 
 ```bash
-# Heuristic mode: no LLM calls, no cost
-python main.py --no-llm
+# Offline demo after installation: no API call or model download
+python main.py --no-llm --no-rag
 
 # Full pipeline with Claude
 python main.py
@@ -174,7 +174,7 @@ python main.py
 
 The default scenario (`payment-pool-exhaustion`) simulates connection pool exhaustion in `payment-svc` after a faulty deploy. The result is rendered in the terminal with `rich`, and the postmortem is written to `output/`.
 
-- On the first run, the embedding model (`all-MiniLM-L6-v2`) is downloaded from Hugging Face. Use `--no-rag` to skip this step or to run offline.
+- On the first run **with RAG enabled**, the embedding model (`all-MiniLM-L6-v2`) is downloaded from Hugging Face. Use `--no-rag` to skip this step or to run offline.
 - In the default scenario, the CLI ends with **exit code `3`**. This is expected: the proposed mitigation has medium risk and waits for human approval. See [Exit codes](#cli-usage).
 
 ---
@@ -381,7 +381,7 @@ Build the optional Rust extension with the same interpreter you use to run tests
 maturin build --release --interpreter .venv/bin/python --manifest-path rust/Cargo.toml
 ```
 
-`tests/rust` is skipped when `_aiops_rust` is not installed. There is no lockfile: a freeze taken on one OS would pin wheels the Linux CI cannot install. Minimum versions stay in `requirements.txt`.
+`tests/rust` is skipped when `_aiops_rust` is not installed. `uv.lock` records the resolved dependencies; use `uv sync --frozen` to reproduce them.
 
 | Variable | Purpose | Required |
 |----------|---------|----------|
@@ -425,13 +425,13 @@ HTTP app (health, A2A, OAuth server and, when `mcp.enabled: true` with `transpor
 python -m interfaces.http                      # --host, --port, --config
 ```
 
-A2A requires a Bearer JWT, and the OAuth server is mounted only when a signing key is configured (see [`SECURITY.md`](SECURITY.md)). MCP over SSE is off by default; when enabled, its default `auth_method` is `header`. The accuracy, metrics, knowledge and admin routers in `interfaces/http/` are **not** mounted.
+A2A requires a Bearer JWT, and the OAuth server is mounted only when a signing key is configured (see [`SECURITY.md`](SECURITY.md)). MCP over SSE is off by default; when enabled, its default `auth_method` is `header`. Knowledge routes require the `aiops:knowledge` scope; admin routes and agent metrics require `aiops:admin`. The accuracy and pipeline-history routers are not mounted.
 
 ### Agent self-telemetry
 
-`AgentTelemetry` (`core/agent_telemetry.py`) counts the agent's own activity: LLM calls, input/output tokens, latency (p50/p90/p99) and escalations. It is fed by `CountingLLMClient` (tokens and latency of each call, `adapters/llm/counting_client.py`) and by the escalation hook. The HTTP router `interfaces/http/api/metrics.py` exposes it at `GET /api/v1/metrics/agent` (JSON) and `GET /api/v1/metrics/agent/prometheus` (Prometheus text format).
+`AgentTelemetry` (`core/agent_telemetry.py`) counts the agent's own activity: LLM calls, input/output tokens, latency (p50/p90/p99) and escalations. The HTTP app shares one collector with its A2A and MCP diagnosis pipelines. `GET /metrics` returns Prometheus text; `GET /api/v1/metrics/agent` returns JSON. Both require a bearer JWT with `aiops:admin`.
 
-> **Honest scope:** these are in-memory counters of one process (reset on restart), useful to see what the agent costs — not a monitoring backend. As noted above, the `metrics` router is **not mounted** by the default HTTP app; it has to be wired in (injecting `get_agent_telemetry`). Token counts depend on the LLM response carrying `usage`; without it nothing is counted.
+> **Honest scope:** these are in-memory counters of one process (reset on restart), useful to see what the agent costs — not a monitoring backend. CLI runs, separate webhook workers and monitor escalations in other processes do not contribute to these counters. Token counts depend on the response carrying `usage`; calls without usage still count toward calls and latency.
 
 ---
 
@@ -449,7 +449,11 @@ cargo test --manifest-path rust/Cargo.toml
 
 ## Tests and CI
 
+Test tools are separate from runtime dependencies. From the repository root:
+
 ```bash
+uv sync --frozen --no-install-project --group test
+source .venv/bin/activate
 python -m pytest tests/                                # full suite
 python -m pytest tests/ -m unit                        # unit tests (no ML, no API)
 python -m pytest tests/ -m "integration or snapshot"   # integration and snapshot tests
@@ -459,11 +463,7 @@ Available markers: `unit`, `integration`, `snapshot` and `slow`, defined in `pyp
 
 The tests in `tests/rust/` require the [Rust extension](#rust-extension-optional) to be built. Without it, run `python -m pytest tests/ --ignore=tests/rust`. The performance benchmark only passes with the `--release` build.
 
-The [`.github/workflows/ci.yml`](.github/workflows/ci.yml) workflow runs three jobs in parallel, with no API keys and no model downloads:
-
-1. **Unit Tests**: minimal dependencies.
-2. **Integration & Snapshot Tests**: full dependencies.
-3. **Rust Build & PyO3 Extension**: `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, extension build and full suite.
+The [`.github/workflows/ci.yml`](.github/workflows/ci.yml) workflow checks lint and types, unit tests, integration and snapshots, real RAG, and the Rust extension (format, Clippy, tests and Python parity). A security job checks locked dependencies with pip-audit and cargo audit, and scans Python with Bandit. The real-RAG job downloads and caches embedding models; no LLM API key is required.
 
 To reproduce CI locally:
 
@@ -549,10 +549,10 @@ The papers are cited by title in [`docs/index.md`](docs/index.md). The PDF files
 
 ## Known limitations
 
-- **The webhook-triggered pipeline is still a stub.** The `infra/run_webhook_server.py` server receives, normalizes, deduplicates and queues alerts, but the `PipelineRunner` only logs `pipeline.stub_executed`. The full diagnosis runs through the CLI (`main.py`), the demo and the MCP and A2A interfaces.
+- **Webhook diagnoses use simulated telemetry.** `PipelineRunner` runs the Blueprint engine for queued alerts with fixed sample logs, metrics and traces, without LLM or RAG. Alert metadata is real; the diagnosis is not evidence about the sending service.
 - **Terminal state ≠ validated fix.** With TNR simulated, a proposed action ends `AWAITING_APPROVAL` (exit `3`); `RESOLVED` is reserved for measured TNR or read-only auto-approved actions.
 - **The detection numbers are not production numbers.** The Vigia backtest is synthetic (circular); the observed-load check (AL1) is one controlled RSS ramp on one machine. Neither is recall/precision on real services, and the monitor has not been run 24/7 in production.
-- Escalation state persistence (EG1) is opt-in via the API only (no CLI flag); the agent self-telemetry endpoint is not mounted by default.
+- Escalation state persistence (EG1) is opt-in via the API only (no CLI flag); agent self-telemetry is process-local.
 - This is a **proof of concept**. Mitigation actions are proposed and validated, but they are not executed against real infrastructure.
 
 ---

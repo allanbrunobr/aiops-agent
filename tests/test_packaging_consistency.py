@@ -1,11 +1,4 @@
-"""Uma lista de dependências declarada, e a do CI não diverge dela (M5/F5-15).
-
-P3-7 (docs/analise-20261109.md): pyproject.toml não tinha `[project]` nem
-requires-python; requirements.txt (entrada do CI) punha PyJWT, cryptography e
-httpx — importados por auth/ e agents/ — sob "# Testing". O CI continua
-instalando requirements.txt (mudar .github/ é decisão do Allan); este teste
-garante que ele é exatamente pyproject `[project].dependencies` + grupos.
-"""
+"""A instalação com pip contém apenas as dependências de runtime."""
 
 from __future__ import annotations
 
@@ -47,8 +40,6 @@ def test_project_metadata_pins_python():
 def test_requirements_txt_is_exactly_pyproject():
     data = _pyproject()
     declared = {_norm(d) for d in data["project"]["dependencies"]}
-    for group in data["dependency-groups"].values():
-        declared |= {_norm(d) for d in group}
     assert _requirements() == declared
 
 

@@ -1,6 +1,6 @@
 """Correção pós-revisão #1: o orçamento LLM precisa atravessar o orchestrator.
 
-A revisão de 2026-11-18 provou no M1 que ``except LLMBudgetExceeded: raise`` em
+A revisão de 2026-11-18 demonstrou que ``except LLMBudgetExceeded: raise`` em
 ``blueprint/engine.py`` era inalcançável: os 5 call sites LLM do
 ``AgentOrchestrator`` (plan, reflect_on_step, replan, synthesize,
 reflect_final) tinham ``except Exception`` que engolia a exceção e caía em

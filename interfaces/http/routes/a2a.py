@@ -298,7 +298,9 @@ async def _handle_diagnose(task_id: str, data: dict, request: Request) -> list[d
         from app.builders import build_pipeline
 
         config = getattr(request.app.state, "config", None)
-        pipeline = build_pipeline(cast("AppConfig", config))
+        pipeline = build_pipeline(
+            cast("AppConfig", config), telemetry=getattr(engine, "telemetry", None)
+        )
         # engine.run é síncrono e pode levar até pipeline_timeout_seconds —
         # roda em thread para não bloquear o event loop (F3-2 / 4B-04)
         result = await asyncio.to_thread(engine.run, pipeline, state)

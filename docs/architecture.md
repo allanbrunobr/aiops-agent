@@ -10,7 +10,7 @@ One process, two ways in.
 
 `python main.py` runs the Blueprint graph (`blueprint/`, the V1 engine) through `interfaces/cli/v1_runner.py` (`main.py` is a thin entrypoint: parse args, load env, dispatch). The old sequential V0 pipeline was retired in F5-4; `--pipeline-v1` is a deprecated no-op. `--data-source databricks` changes the data source only. The same graph runs when the HTTP app is created with `create_app`.
 
-`create_app` mounts health, optional MCP, optional OAuth, and A2A. The webhook receiver is a separate process (`infra/run_webhook_server.py`). Its pipeline executor still logs `pipeline.stub_executed`. The demo dashboard is `interfaces/demo/server.py` and binds to `127.0.0.1` unless you pass `--host`.
+`create_app` mounts health, optional MCP, optional OAuth, and A2A. The webhook receiver is a separate process (`infra/run_webhook_server.py`). It runs the Blueprint engine against fixed sample telemetry without LLM or RAG; the sender supplies alert metadata. The demo dashboard is `interfaces/demo/server.py` and binds to `127.0.0.1` unless you pass `--host`.
 
 The agent path does not execute `kubectl`. The TNR check on that path compares fixed before/after health snapshots. `--no-llm` diagnosis is a keyword heuristic.
 

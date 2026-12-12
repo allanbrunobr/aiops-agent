@@ -113,7 +113,7 @@ def configure(
     }
     # Autenticação de cliente (confidential): hashes SHA-256 dos secrets,
     # inline (allowed_clients[].secret_sha256) ou de arquivo chmod-600.
-    # Clientes sem hash permanecem public (PKCE-only — limitação documentada).
+    # Clientes sem hash não podem iniciar nenhum fluxo OAuth.
     _client_secret_hashes = {}
     for c in allowed_clients or []:
         digest = c.get("secret_sha256", "")
@@ -222,6 +222,18 @@ def _verification_key() -> str:
     return _rsa_public_pem or _jwt_secret
 
 
+def _authenticate_client(client_id: str, secret: str) -> None:
+    expected = _client_secret_hashes.get(client_id)
+    if (
+        not expected
+        or not secret
+        or not hmac.compare_digest(
+            hashlib.sha256(secret.encode("utf-8")).hexdigest(), expected
+        )
+    ):
+        raise HTTPException(status_code=401, detail="Invalid client_secret")
+
+
 @router.post("/authorize", response_model=AuthorizeResponse)
 async def authorize(body: AuthorizeRequest) -> AuthorizeResponse:
     """Recebe o code_challenge (S256) e emite um authorization code de uso único.
@@ -242,15 +254,7 @@ async def authorize(body: AuthorizeRequest) -> AuthorizeResponse:
             detail=f"Unknown client_id: '{body.client_id}'",
         )
 
-    # Confidential client: se há hash registrado, exige secret válido (fail-closed).
-    expected_hash = _client_secret_hashes.get(body.client_id)
-    if expected_hash is not None:
-        provided = hashlib.sha256(body.client_secret.encode("utf-8")).hexdigest()
-        if not hmac.compare_digest(provided, expected_hash):
-            raise HTTPException(
-                status_code=401,
-                detail="Invalid client_secret",
-            )
+    _authenticate_client(body.client_id, body.client_secret)
 
     permitted = set(_allowed_clients.get(body.client_id, []))
     disallowed = set(body.scopes) - permitted
@@ -290,7 +294,7 @@ async def register_token(body: RegisterRequest) -> TokenResponse:
     Fail-closed: o cliente precisa de ``secret_sha256`` registrado; sem hash,
     rejeita mesmo que um secret seja enviado. PKCE verificado inline (challenge
     derivado do verifier). HS256-only: deployment RSA-only (sem secret HMAC)
-    retorna 503. O fluxo público two-step ``/auth/authorize`` + ``/auth/token``
+    retorna 503. O fluxo autenticado two-step ``/auth/authorize`` + ``/auth/token``
     permanece disponível separadamente.
     """
     if body.client_id not in _allowed_clients:
@@ -301,14 +305,7 @@ async def register_token(body: RegisterRequest) -> TokenResponse:
         raise HTTPException(
             status_code=503, detail="HS256 secret not configured for register"
         )
-    expected_hash = _client_secret_hashes.get(body.client_id)
-    if not expected_hash:
-        raise HTTPException(
-            status_code=401, detail="client secret not configured (fail-closed)"
-        )
-    provided = hashlib.sha256(body.client_secret.encode("utf-8")).hexdigest()
-    if not hmac.compare_digest(provided, expected_hash):
-        raise HTTPException(status_code=401, detail="Invalid client_secret")
+    _authenticate_client(body.client_id, body.client_secret)
     if not body.code_verifier or not verify_challenge(
         body.code_verifier, body.code_challenge
     ):

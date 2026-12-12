@@ -141,12 +141,23 @@ def test_mcp_correct_issuer_passes_auth():
 
 @pytest.mark.unit
 def test_auth_server_issues_and_advertises_configured_issuer():
+    import hashlib
+    import secrets
+
     import auth.server as auth_server
+
+    client_secret = secrets.token_urlsafe(32)
 
     app = FastAPI()
     auth_server.configure(
         jwt_secret=SECRET,
-        allowed_clients=[{"id": "assistant-agent", "scopes": ["aiops:diagnose"]}],
+        allowed_clients=[
+            {
+                "id": "assistant-agent",
+                "scopes": ["aiops:diagnose"],
+                "secret_sha256": hashlib.sha256(client_secret.encode()).hexdigest(),
+            }
+        ],
         base_url="http://testserver",
         issuer="https://as.example.com",
         token_store=InMemoryTokenStore(),
@@ -161,6 +172,7 @@ def test_auth_server_issues_and_advertises_configured_issuer():
             "client_id": "assistant-agent",
             "scopes": ["aiops:diagnose"],
             "code_challenge": derive_challenge(verifier),
+            "client_secret": client_secret,
         },
     )
     assert resp.status_code == 200, resp.text

@@ -72,17 +72,16 @@ def print_summary(
     console.print(Rule("[bold]Summary[/bold]", style="cyan"))
     console.print()
 
-    success = result.get("success", False)
-    awaiting_human = _requires_human(safety_result, remediation_result)
-    if awaiting_human:
-        status_icon = "[bold yellow]AWAITING HUMAN[/bold yellow]"
-    elif _no_incident(result):
-        # Janela saudável sai com exit 0; UNRESOLVED em vermelho contradizia.
-        status_icon = "[bold green]NO INCIDENT[/bold green]"
-    elif success:
-        status_icon = "[bold green]RESOLVED[/bold green]"
-    else:
-        status_icon = "[bold red]UNRESOLVED[/bold red]"
+    terminal = result.get("terminal_state")
+    if terminal is None:  # Legacy callers without a V1 state.
+        if _requires_human(safety_result, remediation_result):
+            terminal = "AWAITING_APPROVAL"
+        elif result.get("success") or _no_incident(result):
+            terminal = "RESOLVED"
+        else:
+            terminal = "FAILED"
+    color = {"RESOLVED": "green", "AWAITING_APPROVAL": "yellow"}.get(terminal, "red")
+    status_icon = f"[bold {color}]{terminal}[/bold {color}]"
 
     table = Table(title="Incident Response Summary", border_style="cyan")
     table.add_column("Stage", style="bold")

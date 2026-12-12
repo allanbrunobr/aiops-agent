@@ -90,6 +90,13 @@ class TestClientAuthentication:
         )
         assert resp.status_code == 401
 
+    def test_authorize_denies_client_without_configured_hash(self):
+        resp = _app().post(
+            "/auth/authorize", json=_body("assistant-agent", CLIENT_SECRET)
+        )
+        assert resp.status_code == 401
+        assert "code" not in resp.json()
+
     def test_correct_secret_and_pkce_issue_token(self):
         resp = _app().post(
             "/auth/token/register", json=_body("sre-orchestrator", CLIENT_SECRET)

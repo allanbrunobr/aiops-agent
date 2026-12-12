@@ -278,7 +278,7 @@ def main() -> int:
     from data import hpa_saturation_scenario as hpa
 
     csv = hpa.export_csv(work / "hpa.csv", seed=42)
-    env = {**os.environ, "COLUMNS": str(COLS), "NO_COLOR": "1", "M5_LEVE": "1"}
+    env = {**os.environ, "COLUMNS": str(COLS), "NO_COLOR": "1"}
     ctx = Ctx(work=work, csv=Path(csv), env=env, fb_dir=work / "feedback")
     only = set(args.only.split(",")) if args.only else None
 

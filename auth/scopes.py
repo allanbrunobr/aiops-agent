@@ -18,7 +18,7 @@ TOOL_SCOPES: dict[str, str] = {
 }
 
 # Todos os scopes suportados pelo sistema
-ALL_SCOPES: list[str] = list(TOOL_SCOPES.values())
+ALL_SCOPES: list[str] = [*TOOL_SCOPES.values(), "aiops:knowledge", "aiops:admin"]
 
 
 def require_scope(tool_name: str, granted_scopes: list[str]) -> TextContent | None:

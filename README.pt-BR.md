@@ -139,8 +139,8 @@ cp .env.example .env.local
 ### Primeira execução
 
 ```bash
-# Modo heurístico: sem chamadas ao LLM e sem custo
-python main.py --no-llm
+# Demo offline após a instalação: sem API nem download de modelo
+python main.py --no-llm --no-rag
 
 # Pipeline completo com Claude
 python main.py
@@ -148,7 +148,7 @@ python main.py
 
 O cenário padrão (`payment-pool-exhaustion`) simula o esgotamento do pool de conexões do `payment-svc` após um deploy defeituoso. O resultado é exibido no terminal com `rich`, e o postmortem é gravado em `output/`.
 
-- Na primeira execução, o modelo de embeddings (`all-MiniLM-L6-v2`) é baixado do Hugging Face. Use `--no-rag` para pular essa etapa ou para rodar sem internet.
+- Na primeira execução **com RAG habilitado**, o modelo de embeddings (`all-MiniLM-L6-v2`) é baixado do Hugging Face. Use `--no-rag` para pular essa etapa ou para rodar sem internet.
 - No cenário padrão, a CLI termina com **código de saída `3`**. Isso é esperado: a mitigação proposta tem risco médio e fica aguardando aprovação humana. Consulte [Códigos de saída](#uso-da-cli).
 
 ---
@@ -182,7 +182,31 @@ python main.py [opções]
 | `0` | Pipeline concluído sem regressão e sem ação aguardando aprovação. Sem medição de saúde pós-ação, o TNR fica `not_verified`, não sucesso |
 | `1` | Argumento inválido, ou erro irrecuperável em algum estágio |
 | `2` | Regressão detectada pelo TNR (saúde pós-ação medida pior que a pré-ação) |
-| `3` | Ação bloqueada pela camada de segurança (requer aprovação humana) |
+| `3` | `AWAITING_APPROVAL`: há uma proposta não verificada ou a política exige revisão humana |
+
+`RESOLVED` significa que não há ação pendente: não houve incidente, o TNR mediu sucesso ou a política aprovou automaticamente uma ação de leitura. TNR simulado não comprova uma correção. Uma regressão ou falha de verificação termina em `FAILED`. Veja a [matriz de estados e códigos](docs/exit-codes.md).
+
+### Vigia Barato: monitoramento contínuo
+
+O vigia acompanha métricas sem chamar o LLM a cada amostra. Quando prevê saturação, aciona o diagnóstico V1 e propõe uma mitigação; não executa mudanças na infraestrutura. Para reproduzir a demo HPA ou monitorar um CSV próprio:
+
+```bash
+python scripts/run_continuous_demo.py --seed 42
+python main.py --monitor --source csv://path/to/metrics.csv --ticks 5 --no-llm
+```
+
+No modo `--monitor`, `0` indica que não houve escalada; `3`, que houve uma proposta para revisão; `1`, erro. Consulte o [guia de fontes e perfis](docs/continuous-monitor.md) e os [limites do backtest](docs/vigia-barato-backtest.md).
+
+### Feedback humano sobre mitigações
+
+Registre a avaliação de uma habilidade existente, sem executar novamente o pipeline:
+
+```bash
+python main.py --feedback-skill seed-connection-pool \
+  --feedback-incident INC-123 --feedback-decision rejected
+```
+
+`approved` e `rejected` atualizam a pontuação de utilidade para o próximo diagnóstico. Esse feedback não aprova a execução nem substitui uma medição de saúde. Veja [como a decisão afeta o ranking](docs/human-feedback-loop.md).
 
 ---
 
@@ -319,7 +343,7 @@ App HTTP (health, A2A, servidor OAuth e, com `mcp.enabled: true` e `transport: s
 python -m interfaces.http                      # --host, --port, --config
 ```
 
-O A2A exige Bearer JWT, e o servidor OAuth só é montado com chave de assinatura configurada (veja o [`SECURITY.md`](SECURITY.md)). O MCP via SSE vem desligado; quando ligado, o `auth_method` padrão é `header`. Os routers de accuracy, metrics, knowledge e admin em `interfaces/http/` **não** são montados.
+O A2A exige Bearer JWT, e o servidor OAuth só é montado com chave de assinatura configurada (veja o [`SECURITY.md`](SECURITY.md)). O MCP via SSE vem desligado; quando ligado, o `auth_method` padrão é `header`. As rotas de conhecimento exigem o escopo `aiops:knowledge`, e as de administração, `aiops:admin`. Com esse último escopo, `GET /metrics` retorna as métricas do agente em texto Prometheus, e `GET /api/v1/metrics/agent` retorna JSON. São contadores do processo HTTP (diagnóstico A2A e MCP); reiniciar o processo zera os valores. As rotas de accuracy e histórico de pipelines não são montadas.
 
 ---
 
@@ -337,7 +361,11 @@ cargo test --manifest-path rust/Cargo.toml
 
 ## Testes e CI
 
+As ferramentas de teste não fazem parte das dependências de runtime. Na raiz do repositório:
+
 ```bash
+uv sync --frozen --no-install-project --group test
+source .venv/bin/activate
 python -m pytest tests/                                # suíte completa
 python -m pytest tests/ -m unit                        # unitários (sem ML, sem API)
 python -m pytest tests/ -m "integration or snapshot"   # integração e snapshot
@@ -347,11 +375,7 @@ Marcadores disponíveis: `unit`, `integration`, `snapshot` e `slow`, definidos e
 
 Os testes em `tests/rust/` exigem a [extensão Rust](#extensão-rust-opcional) compilada. Sem ela, rode `python -m pytest tests/ --ignore=tests/rust`. O benchmark de desempenho só passa com o build `--release`.
 
-O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) executa três jobs em paralelo, sem chaves de API nem download de modelos:
-
-1. **Unit Tests**: dependências mínimas.
-2. **Integration & Snapshot Tests**: dependências completas.
-3. **Rust Build & PyO3 Extension**: `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, build da extensão e suíte completa.
+O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) verifica lint e tipos, testes unitários, integração e snapshots, RAG real e a extensão Rust (formatação, Clippy, testes e paridade com Python). O job de segurança verifica dependências com pip-audit e cargo audit e analisa o Python com Bandit. O job de RAG real baixa e armazena os modelos de embeddings em cache; não precisa de chave de LLM. Use `uv sync --frozen` para reproduzir as versões de `uv.lock`.
 
 Para reproduzir o CI localmente:
 
@@ -437,7 +461,7 @@ Os papers são citados pelo título em [`docs/index.md`](docs/index.md). Os PDFs
 
 ## Limitações conhecidas
 
-- **O pipeline acionado por webhook ainda é um stub.** O servidor `infra/run_webhook_server.py` recebe, normaliza, deduplica e enfileira os alertas, mas o `PipelineRunner` apenas registra `pipeline.stub_executed`. O diagnóstico completo roda pela CLI (`main.py`), pela demo e pelas interfaces MCP e A2A.
+- **O diagnóstico por webhook usa telemetria simulada.** O `PipelineRunner` executa o engine Blueprint para os alertas da fila com uma amostra fixa de logs, métricas e traces, sem LLM nem RAG. Os metadados vêm do alerta; o diagnóstico não comprova a causa no serviço de origem.
 - O projeto é uma **prova de conceito**. As ações de mitigação são propostas e validadas, mas não são executadas em infraestrutura real.
 
 ---

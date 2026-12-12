@@ -7,6 +7,9 @@ RSA configurado + secret curto → InvalidKeyError não tratado → 500.
 
 from __future__ import annotations
 
+import hashlib
+import secrets
+
 import jwt as pyjwt
 import pytest
 from fastapi import FastAPI
@@ -21,13 +24,20 @@ from auth.token_store import InMemoryTokenStore
 SECRET = "test-secret-key-with-at-least-32-bytes!!"
 
 
+CLIENT_SECRET = secrets.token_urlsafe(32)
+
+
 def _make_auth_app(rsa: tuple[str, str] | None = None, secret: str = SECRET) -> FastAPI:
     app = FastAPI()
     kwargs: dict = dict(
         jwt_secret=secret,
         token_ttl=3600,
         allowed_clients=[
-            {"id": "assistant-agent", "scopes": ["aiops:diagnose", "aiops:search"]}
+            {
+                "id": "assistant-agent",
+                "scopes": ["aiops:diagnose", "aiops:search"],
+                "secret_sha256": hashlib.sha256(CLIENT_SECRET.encode()).hexdigest(),
+            }
         ],
         base_url="http://testserver",
         token_store=InMemoryTokenStore(),
@@ -42,6 +52,7 @@ def _make_auth_app(rsa: tuple[str, str] | None = None, secret: str = SECRET) -> 
 def _get_token(client: TestClient, audience: str | None = None) -> str:
     verifier = generate_verifier()
     body: dict = {
+        "client_secret": CLIENT_SECRET,
         "client_id": "assistant-agent",
         "scopes": ["aiops:search"],
         "code_challenge": derive_challenge(verifier),
@@ -90,6 +101,7 @@ def test_invalid_audience_rejected():
             "scopes": ["aiops:search"],
             "code_challenge": derive_challenge(verifier),
             "audience": "evil-api",
+            "client_secret": CLIENT_SECRET,
         },
     )
     assert resp.status_code == 400

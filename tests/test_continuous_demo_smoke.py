@@ -32,11 +32,17 @@ def _stub(state: IncidentState) -> IncidentState:
 
 def test_demo_detects_and_escalates_before_maxed_out(tmp_path: Path) -> None:
     demo = _load()
-    result = demo.run_demo(seed=42, workdir=tmp_path, diagnose=_stub)
+    calls = []
+
+    def diagnose(state):
+        calls.append(state.incident_id)
+        return state
+
+    result = demo.run_demo(seed=42, workdir=tmp_path, diagnose=diagnose)
     assert result["first_alert_at"] < hpa.MAXED_OUT_AT
     assert result["first_escalation_at"] < hpa.MAXED_OUT_AT
     assert result["lead_time_min"] > 0
-    assert result["escalations"] >= 1
+    assert result["escalations"] == len(calls) == 1
     assert result["executed_infra"] is False
     assert result["verification_mode"] == "simulated"
 

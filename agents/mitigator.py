@@ -291,6 +291,7 @@ class MitigationAgent:
         if pre_health is None or post_health is None:
             tnr_report = TNRReport(
                 result=TNRResult.NOT_VERIFIED,
+                verification_mode="not_verified",
                 pre_snapshot=pre_health,
                 post_snapshot=post_health,
                 action=action,
@@ -339,6 +340,7 @@ class MitigationAgent:
             # partir de um baseline nominal (test_reporter / F09).
             tnr_report = TNRReport(
                 result=TNRResult.NOT_VERIFIED,
+                verification_mode="not_verified",
                 pre_snapshot=None,
                 post_snapshot=None,
                 action=action,

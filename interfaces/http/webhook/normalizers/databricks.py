@@ -61,7 +61,7 @@ class DatabricksNormalizer(AlertNormalizer):
         received_token = auth_header[7:]
         expected_token = credentials.get(DATABRICKS_AUTH_TOKEN_KEY)
 
-        if expected_token is None:
+        if not expected_token:
             log.error("databricks.auth_failed", reason="auth token not configured")
             return False
 
