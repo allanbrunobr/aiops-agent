@@ -1,5 +1,57 @@
 # AIOPS-113 — RESULTADO (medição honesta, bugs de autor isolado)
 
+## ERRATA (revisão independente term_e62426de, 12/12: APROVADO COM RESSALVAS) — leia antes do resto
+Seção acrescentada depois do commit `5ebda71`. O texto original continua abaixo.
+As únicas trocas inline foram 4 marcações que remetem a esta errata e a troca do nome
+dos containers de outros labs. Onde o texto original contradiz esta errata, vale a
+errata. Nenhum container foi recriado e o código do autor não foi editado.
+
+### E1 (P1). Teste instável do autor: `test_r2_leak_reaches_emfile` (substitui o D8)
+- O teste fica em `autor/test_toy_service.py:150` e espera `OSERROR 24` (EMFILE)
+  num subprocesso com `RLIMIT_NOFILE=64`. No M5 (script do revisor) e no M1, ele
+  recebeu **ECONNRESET (errno 54)**, não EMFILE.
+- Execução no M1, em `5ebda71` (feita pelo revisor/supervisor, não por mim):
+  - 1ª rodada dos testes do autor: **12 passed, 1 failed** (esse teste);
+  - 2ª rodada com `--deselect` só desse teste: **12 passed, 1 deselected, EXIT=0**;
+  - na mesma fila: unit **2235 passed**; toy 109/111 **17 passed**.
+- Causa provável: com `reject_rate=1.0`, o relay responde 503 e fecha a conexão. O
+  cliente leva um reset antes de o limite de fds ser atingido, e o `OSError` que
+  aparece primeiro é o errno 54, não o 24.
+- **O defeito é do teste, não do toy.** No loop real, o r2 chegou ao EMFILE:
+  `loki-export/r2.jsonl` tem 2290 ERROR, todos `[Errno 24] Too many open files`. O
+  código do autor não foi editado.
+- **Correção do D8.** O D8 diz que os testes do autor "não rodaram aqui" e repete o
+  "13/13" do autor. Isso não vale mais. Os testes do autor rodaram no M1: 12/13, com
+  1 falha instável (a de cima). O "13/13" é só o relato do autor, no runner mínimo
+  dele (Python 3.15, M5). Este card não reproduziu esse número.
+
+### E2 (P2). "Redação inédita" vale para as palavras-chave, não para a estrutura
+- A coluna "Redação inédita" (seção "Separação") significa que o grep do supervisor
+  não achou as palavras-chave de r1 e r3 nos testes nem nos planos de 109/110/111.
+- A **estrutura** das linhas do r1 não é inédita. Conferi com grep nos toys de
+  109/111:
+  - `METHOD /path STATUS …: detalhe` (ex.: `GET /orders/ord-N 503: …`, no PLANO do 111);
+  - `busy=N/N, queued=N` (`aiops-111/toy/toy_service.py:452`);
+  - `queue depth=` (`aiops-109/toy/toy_service.py:146`).
+- No r3, o grep não achou `consumer lag`, `depth=N` sem `queue`, nem `failed to process
+  message … (delivery N)` nos toys anteriores. Para o r3, só afirmo que as
+  palavras-chave são inéditas e que a família não é coberta.
+- O 0/2 mede vocabulário novo, não formato novo.
+
+### E3 (P2). D1: amend do 1º commit
+- O 1º commit do material do autor foi `4e01568`. Ele não incluía o `PLANO.md`, porque
+  o `.gitignore` ignora `*.md`. Fiz `git commit --amend` com `git add -f PLANO.md`, e
+  o resultado é o `316a457`. O `4e01568` nunca foi a base de nenhum commit seguinte.
+  Os 2 `.py` em `4e01568` já tinham os SHA-256 do autor.
+
+### E4 (P2). Frases não verificáveis a partir do repo
+- "O total de cada export é igual ao número de linhas do stdout do toy": conferi com
+  `docker logs … | grep -c .` antes de remover cada toy (582 / 3025 / 361). O stdout
+  dos toys **não foi salvo** no repo, então só os exports dão para verificar.
+- "Restam os mesmos 20 containers de antes": vem de `docker ps -a | wc -l` no M1 na
+  hora da limpeza. A listagem completa **não foi salva** no repo. Só há evidência
+  registrada de que sobraram 0 containers e 0 redes `aiops113-*`.
+
 ## Ordem dos fatos (commits locais, sem push)
 | Passo | Commit | Antes de quê |
 |---|---|---|
@@ -38,7 +90,7 @@ O serviço primário veio certo nas 3 rodadas. As 3 rodadas são válidas
 | Grupo | Rodadas | Placar | Leitura |
 |---|---|---|---|
 | Família coberta com **mensagem canônica do SO** | r2 | 1/1 | `[Errno 24] Too many open files` é texto do kernel/libc. Já está nos testes do AIOPS-110 (fixture `aiops109_r3_fd_leak`). Mede **regressão com log real**, não generalização. |
-| **Redação inédita** (grep do supervisor contra 109/110/111) | r1, r3 | **0/2** | r1 é família "coberta" (deadlock), mas o log não tem `deadlock`/`lock`. r3 é família não coberta. |
+| **Redação inédita** (grep do supervisor contra 109/110/111; ver errata E2: inédita nas palavras-chave, não na estrutura) | r1, r3 | **0/2** | r1 é família "coberta" (deadlock), mas o log não tem `deadlock`/`lock`. r3 é família não coberta. |
 
 **Placar de generalização (só inéditos): 0/2.**
 
@@ -58,7 +110,7 @@ O serviço primário veio certo nas 3 rodadas. As 3 rodadas são válidas
 
 ## Linhas brutas do Loki (exportadas ANTES da limpeza)
 `query_range` de `{service,round}` em 1 h, de dentro do `aiops113-agent`, depois do fim
-de cada toy (150 s). O total de cada export é igual ao número de linhas do stdout do toy.
+de cada toy (150 s). O total de cada export é igual ao número de linhas do stdout do toy (não verificável no repo: ver errata E4).
 
 | Arquivo | Linhas | ERROR | WARN | INFO | Janela (-03) | 1º ERROR após subir |
 |---|---|---|---|---|---|---|
@@ -91,7 +143,7 @@ está em `agent-server.log`.
   O log do agente sai em JSON (no 111 saía em texto), sem efeito no pipeline.
 - **D7. `DURATION_S=150`** (o padrão do autor é 600), passado por env, como a ordem
   permite. Nada mais no toy foi tocado.
-- **D8. Testes do autor não rodaram aqui** (sem pytest no Python do sistema, sem
+- **D8. [CORRIGIDO na errata E1] Testes do autor não rodaram aqui** (sem pytest no Python do sistema, sem
   instalar nada). O autor registrou 13/13 no runner mínimo dele. A suíte do repo
   (`test_docs_consistency`, `test_silent_failures`) fica para a fila do M1. Conferi à
   mão: nenhum `except: pass` em `.py` novo (não criei `.py` no repo) e nenhum
@@ -117,6 +169,6 @@ está em `agent-server.log`.
   `docker rm -f` em agent, grafana e loki; `docker rm` no toy-r3;
   `docker network rm aiops113-net`.
 - `docker ps -a --filter name=aiops113` → 0 containers; redes aiops113 → 0.
-- lab-afya-grafana e lab-afya-loki seguiram `Up 2 days`, sem toque. Restam os mesmos
-  20 containers de antes. Staging em /tmp removido. Sem imagem baixada, sem instalação,
+- Os containers de outros labs seguiram `Up 2 days`, sem toque. Restam os mesmos
+  20 containers de antes (não verificável no repo: ver errata E4). Staging em /tmp removido. Sem imagem baixada, sem instalação,
   sem push nem PR.
