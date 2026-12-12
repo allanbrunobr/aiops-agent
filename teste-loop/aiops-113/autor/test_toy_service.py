@@ -1,4 +1,5 @@
 """Tests for toy_service (no network: LOKI_URL="")."""
+
 from __future__ import annotations
 
 import io
@@ -12,7 +13,6 @@ import time
 from decimal import Decimal
 
 import pytest  # pyright: ignore[reportMissingImports]  (contract requires pytest)
-
 import toy_service as ts
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -52,8 +52,10 @@ def _opposite_transfers(ledger: ts.Ledger) -> list[threading.Thread]:
         barrier.wait()
         ledger.transfer(a, b, Decimal("1.00"))
 
-    ths = [threading.Thread(target=go, args=(0, 1), daemon=True),
-           threading.Thread(target=go, args=(1, 0), daemon=True)]
+    ths = [
+        threading.Thread(target=go, args=(0, 1), daemon=True),
+        threading.Thread(target=go, args=(1, 0), daemon=True),
+    ]
     for t in ths:
         t.start()
     for t in ths:
@@ -135,8 +137,13 @@ _EMFILE_SCRIPT = textwrap.dedent("""
 
 
 def _run_emfile(mode: str) -> str:
-    out = subprocess.run([sys.executable, "-c", _EMFILE_SCRIPT.format(here=HERE), mode],
-                         capture_output=True, text=True, timeout=4, cwd=HERE)
+    out = subprocess.run(
+        [sys.executable, "-c", _EMFILE_SCRIPT.format(here=HERE), mode],
+        capture_output=True,
+        text=True,
+        timeout=4,
+        cwd=HERE,
+    )
     return out.stdout
 
 
@@ -174,7 +181,9 @@ def _run_consumer(consumer_cls, seconds: float = 0.6):
     broker.publish({"invoice": "INV-POISON", "customer": "c-2", "amount": "1.234,56"})
     for amt in ("30.00", "40.00", "50.00"):
         broker.publish({"invoice": f"INV-{amt}", "customer": "c-1", "amount": amt})
-    consumer = consumer_cls(broker, ts.Logger("toy-test", stream=stream), redelivery_backoff=0.01)
+    consumer = consumer_cls(
+        broker, ts.Logger("toy-test", stream=stream), redelivery_backoff=0.01
+    )
     stop = threading.Event()
     t = threading.Thread(target=consumer.run, args=(stop,), daemon=True)
     t.start()
@@ -193,7 +202,13 @@ def test_r3_poison_message_blocks_queue():
 
 def test_r3_counterfactual_dlq_unblocks():
     consumer, broker, _ = _run_consumer(FixedConsumer)
-    assert consumer.posted == ["INV-10.00", "INV-20.00", "INV-30.00", "INV-40.00", "INV-50.00"]
+    assert consumer.posted == [
+        "INV-10.00",
+        "INV-20.00",
+        "INV-30.00",
+        "INV-40.00",
+        "INV-50.00",
+    ]
     assert consumer.dead_letters and broker.depth() == 0
 
 
@@ -201,17 +216,28 @@ def test_r3_counterfactual_dlq_unblocks():
 @pytest.mark.parametrize("bug,svc", sorted(ts.SERVICES.items()))
 def test_smoke_json_lines(bug, svc):
     env = dict(os.environ, BUG=bug, LOKI_URL="", DURATION_S="1.5")
-    out = subprocess.run([sys.executable, "toy_service.py"], env=env, cwd=HERE,
-                         capture_output=True, text=True, timeout=4)
+    out = subprocess.run(
+        [sys.executable, "toy_service.py"],
+        env=env,
+        cwd=HERE,
+        capture_output=True,
+        text=True,
+        timeout=4,
+    )
     lines = [json.loads(x) for x in out.stdout.splitlines() if x.strip()]
     assert lines
     assert all(set(r) == {"level", "service", "msg"} for r in lines)
-    assert all(r["service"] == svc and r["level"] in {"INFO", "WARN", "ERROR"} for r in lines)
+    assert all(
+        r["service"] == svc and r["level"] in {"INFO", "WARN", "ERROR"} for r in lines
+    )
     assert any(r["level"] == "INFO" for r in lines)
 
 
 def test_loki_payload_labels():
-    raw = [json.dumps({"level": lv, "service": "toy-billrun", "msg": "x"}) for lv in ("INFO", "ERROR", "INFO")]
+    raw = [
+        json.dumps({"level": lv, "service": "toy-billrun", "msg": "x"})
+        for lv in ("INFO", "ERROR", "INFO")
+    ]
     p = ts.build_loki_payload([(1, raw[0]), (2, raw[1]), (3, raw[2])], "r3")
     labels = [s["stream"] for s in p["streams"]]
     assert {"service": "toy-billrun", "round": "r3", "level": "INFO"} in labels

@@ -3,6 +3,7 @@
 
 BUG=r1|r2|r3  LOKI_URL=<url or empty>  DURATION_S=<seconds, default 600>
 """
+
 from __future__ import annotations
 
 import collections
@@ -82,7 +83,10 @@ def run_shipper(bug: str, loki_url: str) -> int:
     env = dict(os.environ, TOY_ROLE="service")
     child = subprocess.Popen(
         [sys.executable, os.path.abspath(__file__)],
-        env=env, stdout=subprocess.PIPE, text=True, bufsize=1,
+        env=env,
+        stdout=subprocess.PIPE,
+        text=True,
+        bufsize=1,
     )
     buf: list[tuple[int, str]] = []
     buf_lock = threading.Lock()
@@ -98,7 +102,9 @@ def run_shipper(bug: str, loki_url: str) -> int:
             try:
                 push_to_loki(loki_url, batch, bug)
             except Exception as exc:  # shipping must never kill the service
-                sys.stderr.write(f"loki push failed ({len(batch)} lines dropped): {exc}\n")
+                sys.stderr.write(
+                    f"loki push failed ({len(batch)} lines dropped): {exc}\n"
+                )
             if done.is_set() and not buf:
                 break
 
@@ -121,6 +127,7 @@ def run_shipper(bug: str, loki_url: str) -> int:
 
 def apply_fd_limit(limit: int = MAX_OPEN_FILES) -> None:
     import resource
+
     soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
     if soft == resource.RLIM_INFINITY or soft > limit:
         resource.setrlimit(resource.RLIMIT_NOFILE, (limit, hard))
@@ -136,7 +143,9 @@ class Account:
 
 class Ledger:
     def __init__(self, n_accounts: int = 12, write_delay: float = 0.02):
-        self.accounts = [Account(f"acct-{i:04d}", Decimal("10000.00")) for i in range(n_accounts)]
+        self.accounts = [
+            Account(f"acct-{i:04d}", Decimal("10000.00")) for i in range(n_accounts)
+        ]
         self.write_delay = write_delay
         self.journal: list[tuple[str, str, Decimal]] = []
         self._journal_lock = threading.Lock()
@@ -167,7 +176,9 @@ class TransferJob:
         self.started = time.monotonic()
 
 
-def run_vaultbook(log: Logger, stop: threading.Event, workers: int = 8, clients: int = 6) -> None:
+def run_vaultbook(
+    log: Logger, stop: threading.Event, workers: int = 8, clients: int = 6
+) -> None:
     ledger = Ledger()
     jobs: collections.deque[TransferJob] = collections.deque()
     cond = threading.Condition()
@@ -207,12 +218,18 @@ def run_vaultbook(log: Logger, stop: threading.Event, workers: int = 8, clients:
             if job.done.wait(2.0):
                 ms = int((time.monotonic() - job.started) * 1000)
                 if job.error:
-                    log.warn(f"POST /v1/transfers 422 tx={job.tx} src={s} dst={d}: {job.error}")
+                    log.warn(
+                        f"POST /v1/transfers 422 tx={job.tx} src={s} dst={d}: {job.error}"
+                    )
                 else:
-                    log.info(f"POST /v1/transfers 201 tx={job.tx} src={s} dst={d} amount={amount} latency_ms={ms}")
+                    log.info(
+                        f"POST /v1/transfers 201 tx={job.tx} src={s} dst={d} amount={amount} latency_ms={ms}"
+                    )
             else:
-                log.error(f"POST /v1/transfers 504 Gateway Timeout tx={job.tx} src={s} dst={d}: "
-                          f"ledger write did not complete within 2.0s")
+                log.error(
+                    f"POST /v1/transfers 504 Gateway Timeout tx={job.tx} src={s} dst={d}: "
+                    f"ledger write did not complete within 2.0s"
+                )
             stop.wait(rnd.uniform(0.05, 0.25))
 
     def monitor() -> None:
@@ -222,16 +239,25 @@ def run_vaultbook(log: Logger, stop: threading.Event, workers: int = 8, clients:
                 b, q, c = busy[0], len(jobs), completed[0]
             log.info("GET /healthz 200")
             if b >= workers:
-                log.warn(f"transfer worker pool saturated: busy={b}/{workers} queued={q} "
-                         f"completed_last_10s={c - last}")
+                log.warn(
+                    f"transfer worker pool saturated: busy={b}/{workers} queued={q} "
+                    f"completed_last_10s={c - last}"
+                )
             last = c
 
     def balance_reader() -> None:
         while not stop.wait(3):
             log.info(f"GET /v1/accounts/{random.choice(ledger.accounts).id} 200")
 
-    log.info(f"ledger loaded: {len(ledger.accounts)} accounts, transfer workers={workers}")
-    for fn, k in ((worker, workers), (client, clients), (monitor, 1), (balance_reader, 1)):
+    log.info(
+        f"ledger loaded: {len(ledger.accounts)} accounts, transfer workers={workers}"
+    )
+    for fn, k in (
+        (worker, workers),
+        (client, clients),
+        (monitor, 1),
+        (balance_reader, 1),
+    ):
         for _ in range(k):
             threading.Thread(target=fn, daemon=True).start()
     stop.wait()
@@ -344,7 +370,9 @@ def run_pagerelay(log: Logger, stop: threading.Event, senders: int = 4) -> None:
                 client.deliver(nid, ch)
                 ms = int((time.monotonic() - t0) * 1000)
                 if rnd.random() < 0.1:
-                    log.info(f"delivered notification {nid} channel={ch} via relay in {ms}ms")
+                    log.info(
+                        f"delivered notification {nid} channel={ch} via relay in {ms}ms"
+                    )
             except RelayRejected as exc:
                 log.warn(f"relay rejected notification {nid}: {exc}; will retry later")
             except OSError as exc:
@@ -356,7 +384,9 @@ def run_pagerelay(log: Logger, stop: threading.Event, senders: int = 4) -> None:
         while not stop.wait(10):
             log.info(f"GET /healthz 200 sent_total={counter[0]}")
 
-    log.info(f"pagerelay started pid={os.getpid()} relay={relay.addr[0]}:{relay.addr[1]} senders={senders}")
+    log.info(
+        f"pagerelay started pid={os.getpid()} relay={relay.addr[0]}:{relay.addr[1]} senders={senders}"
+    )
     for _ in range(senders):
         threading.Thread(target=sender, daemon=True).start()
     threading.Thread(target=stats, daemon=True).start()
@@ -437,15 +467,21 @@ class InvoiceConsumer:
             data = json.loads(m.body)
         except json.JSONDecodeError as exc:
             raise ValueError(f"malformed message body: {exc}") from exc
-        amount = Decimal(data["amount"]).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        amount = Decimal(data["amount"]).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
         tax = (amount * TAX_RATE).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         self.posted.append(data["invoice"])
         if len(self.posted) % 5 == 0:
-            self.log.info(f"invoice {data['invoice']} posted customer={data['customer']} amount={amount} tax={tax}")
+            self.log.info(
+                f"invoice {data['invoice']} posted customer={data['customer']} amount={amount} tax={tax}"
+            )
 
     def _on_failure(self, m: Message, exc: Exception) -> None:
-        self.log.error(f"consumer invoices.created: failed to process message {m.id} "
-                       f"(delivery {m.deliveries}): {type(exc).__name__}: {exc}; nack requeue=true")
+        self.log.error(
+            f"consumer invoices.created: failed to process message {m.id} "
+            f"(delivery {m.deliveries}): {type(exc).__name__}: {exc}; nack requeue=true"
+        )
         self.broker.nack(m, requeue=True)
         time.sleep(self.redelivery_backoff)
 
@@ -462,15 +498,20 @@ class InvoiceConsumer:
             self.broker.ack(m)
 
 
-def run_billrun(log: Logger, stop: threading.Event, partner_import_at: float = 10.0) -> None:
+def run_billrun(
+    log: Logger, stop: threading.Event, partner_import_at: float = 10.0
+) -> None:
     broker = Broker()
     consumer = InvoiceConsumer(broker, log)
     inv = [0]
 
     def next_invoice(amount: str) -> dict:
         inv[0] += 1
-        return {"invoice": f"INV-{inv[0]:06d}", "customer": f"c-{random.randint(100, 999)}",
-                "amount": amount}
+        return {
+            "invoice": f"INV-{inv[0]:06d}",
+            "customer": f"c-{random.randint(100, 999)}",
+            "amount": amount,
+        }
 
     def checkout_producer() -> None:
         rnd = random.Random()
@@ -480,21 +521,43 @@ def run_billrun(log: Logger, stop: threading.Event, partner_import_at: float = 1
     def partner_import() -> None:
         if stop.wait(partner_import_at):
             return
-        log.info("partner import job started: source=sftp://partner-eu/exports/invoices_daily.csv")
-        rows = ["89.90", "1.234,56", "12,00", "450.00", "2.019,99", "75.10", "310,45",
-                "19.99", "1.100,00", "64.30", "980,10", "15.00", "3.400,00", "120.75"]
+        log.info(
+            "partner import job started: source=sftp://partner-eu/exports/invoices_daily.csv"
+        )
+        rows = [
+            "89.90",
+            "1.234,56",
+            "12,00",
+            "450.00",
+            "2.019,99",
+            "75.10",
+            "310,45",
+            "19.99",
+            "1.100,00",
+            "64.30",
+            "980,10",
+            "15.00",
+            "3.400,00",
+            "120.75",
+        ]
         for r in rows:
             broker.publish(next_invoice(r))
-        log.info(f"partner import job finished: {len(rows)} invoices published to invoices.created")
+        log.info(
+            f"partner import job finished: {len(rows)} invoices published to invoices.created"
+        )
 
     def lag_monitor() -> None:
         while not stop.wait(5):
             d, age = broker.depth(), broker.oldest_age()
             log.info(f"GET /healthz 200 posted_total={len(consumer.posted)}")
             if age > 10:
-                log.warn(f"consumer lag on invoices.created: depth={d} oldest_age_s={age:.1f}")
+                log.warn(
+                    f"consumer lag on invoices.created: depth={d} oldest_age_s={age:.1f}"
+                )
 
-    log.info("billrun consumer subscribed to invoices.created (partition=0, prefetch=1)")
+    log.info(
+        "billrun consumer subscribed to invoices.created (partition=0, prefetch=1)"
+    )
     for fn in (checkout_producer, partner_import, lag_monitor):
         threading.Thread(target=fn, daemon=True).start()
     threading.Thread(target=consumer.run, args=(stop,), daemon=True).start()
@@ -510,7 +573,9 @@ def run_service(bug: str, duration: float) -> int:
     apply_fd_limit()
     stop = threading.Event()
     threading.Timer(duration, stop.set).start()
-    log.info(f"starting {SERVICES[bug]} pid={os.getpid()} python={sys.version.split()[0]}")
+    log.info(
+        f"starting {SERVICES[bug]} pid={os.getpid()} python={sys.version.split()[0]}"
+    )
     RUNNERS[bug](log, stop)
     log.info(f"shutting down {SERVICES[bug]} after {duration:.0f}s")
     sys.stdout.flush()
