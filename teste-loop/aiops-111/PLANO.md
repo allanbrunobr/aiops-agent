@@ -146,5 +146,31 @@ só para limitar a 3.
 6. Remover todos os `aiops111-*` e a rede; conferir com `docker ps -a`.
 Só commits locais. Sem push, sem PR. `.md` entra com `git add -f`.
 
-## Previsão
-(parte 2, escrita depois de ler `agents/diagnoser.py`, no commit seguinte)
+## Previsão (parte 2: escrita DEPOIS de ler `agents/diagnoser.py` em 7ad5fd9, ~21:32)
+Parte 1 commitada em `75c886f` antes desta leitura. Nenhuma mensagem acima mudou.
+
+O que li: `heuristic_diagnosis` roda primeiro as regras antigas (pool,
+memória, timeout como evidência); se pool/memória não casam, chama
+`_detect_extra_family` sobre template + amostras, em minúsculas, só nos níveis
+WARN/ERROR/FATAL, nesta ordem: fd leak → deadlock explícito (`_RE_DEADLOCK`:
+`deadlock`, `lock wait timeout`, `could not obtain lock`…) → retry storm (linha
+com 503/429/overloaded/too many requests E retry com N ≥ 3, sem backoff, soma
+≥ 10 linhas) → deadlock composto (ERROR com timeout + espera interna, sem
+palavra de rede; confiança `low`). Sem nada: com timeout → "Timeouts detected…",
+`low`; senão "Unknown fault type…", `low`.
+
+| # | Linha decisiva | Regra que casa | Previsão de `root_cause` (confiança) | Previsão |
+|---|---|---|---|---|
+| r1 | ERROR `… DeadlockDetected: deadlock detected DETAIL: …` | `_RE_DEADLOCK` (`deadlock`); nada de pool/memória/timeout antes | "Deadlock or lock contention in toy-inventory (lock waits / deadlock reported by the lock manager)" (`medium`) | **ACERTA** |
+| r2 | WARN `geo-api GET /v1/geocode -> 429 Too Many Requests, retry 2 of 4` | `_RE_OVERLOAD` (429, too many requests) + `_retry_signal` (`retry 3 of 4` nas amostras, N=4 ≥ 3), sem backoff; WARN às centenas ≥ 10. O ERROR (`gave up after 4 tries`) não conta como retry (`tries` não casa `_RE_RETRY`), mas não precisa | "Retry storm in toy-geo: retries without backoff amplify load on an overloaded dependency (503/429)" (`medium`) | **ACERTA** |
+| r3 | ERROR `… 503: no worker available within 2.0s (busy=8/8, queued=K)` | nenhuma: sem `timeout`/`timed out` (é "within 2.0s"), sem retry; 503 sozinho não basta; WARN `took 3004ms` não tem palavra-chave | "Unknown fault type detected in toy-orders" (`low`) | **ERRA** |
+
+**Previsão total: 2/3 → PASSARIA no critério.** Leitura honesta antecipada:
+os 2 acertos previstos vêm de palavras que a própria camada de baixo escreve
+("deadlock detected" do Postgres, "429 … retry k of n" do cliente). Para o
+r3 a heurística não tem família; mesmo que eu escrevesse "timed out" ali, cairia
+no deadlock composto (mecanismo errado) ou em "Timeouts detected". Não ajustei
+nenhuma linha por isso.
+Riscos previstos: (a) o Drain trocar o número da contagem por `<*>` no template
+do r2 (as amostras ainda trazem o número); (b) o WARN não chegar ao relatório
+(no 109 havia WARN no Loki; confiro no rascunho).
