@@ -8,9 +8,11 @@ errata. Nenhum container foi recriado e o código do autor não foi editado.
 
 ### E1 (P1). Teste instável do autor: `test_r2_leak_reaches_emfile` (substitui o D8)
 - O teste fica em `autor/test_toy_service.py:150` e espera `OSERROR 24` (EMFILE)
-  num subprocesso com `RLIMIT_NOFILE=64`. No M5 (script do revisor) e no M1, ele
-  recebeu **ECONNRESET (errno 54)**, não EMFILE.
-- Execução no M1, em `5ebda71` (feita pelo revisor/supervisor, não por mim):
+  num subprocesso com `RLIMIT_NOFILE=64`. No M5 e no M1, ele recebeu **ECONNRESET
+  (errno 54)**, não EMFILE. Quem executou: o supervisor e o revisor de SCRIPT
+  (term_2f4fc741). O revisor de código (term_e62426de) não executou nada; só leu.
+- Execução no M1, em `5ebda71` (feita pelo supervisor e pelo revisor de script
+  term_2f4fc741, não por mim):
   - 1ª rodada dos testes do autor: **12 passed, 1 failed** (esse teste);
   - 2ª rodada com `--deselect` só desse teste: **12 passed, 1 deselected, EXIT=0**;
   - na mesma fila: unit **2235 passed**; toy 109/111 **17 passed**.
@@ -18,7 +20,8 @@ errata. Nenhum container foi recriado e o código do autor não foi editado.
   cliente leva um reset antes de o limite de fds ser atingido, e o `OSError` que
   aparece primeiro é o errno 54, não o 24.
 - **O defeito é do teste, não do toy.** No loop real, o r2 chegou ao EMFILE:
-  `loki-export/r2.jsonl` tem 2290 ERROR, todos `[Errno 24] Too many open files`. O
+  `loki-export/r2.jsonl` tem 2290 ERROR, dos quais 2288 são `[Errno 24] Too many open
+  files` (os outros 2 são `delivery failed … channel=webhook: timed out`). O
   código do autor não foi editado.
 - **Correção do D8.** O D8 diz que os testes do autor "não rodaram aqui" e repete o
   "13/13" do autor. Isso não vale mais. Os testes do autor rodaram no M1: 12/13, com
