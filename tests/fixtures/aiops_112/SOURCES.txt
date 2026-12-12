@@ -1,0 +1,11 @@
+AIOPS-112 — origem das fixtures
+
+- aiops111_r2_loki.jsonl  <- cópia byte a byte de teste-loop/aiops-111/loki-export/r2.jsonl
+                             (export bruto do Loki, rodada r2 do AIOPS-111: 429 Too Many
+                             Requests com Retry-After ignorado, "retry k of 4",
+                             "gave up after 4 tries"). sha256:
+                             73c05528d58575d134d7b8bcf17a42108f7e9d1f06fbba85b93aa55984c35094
+                             Formato por linha: {"ts", "stream", "line"}; "line" é o JSON
+                             {"level", "service", "msg"} emitido pelo serviço.
+
+O original em teste-loop/aiops-111/ não foi alterado.
