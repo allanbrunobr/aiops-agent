@@ -129,3 +129,26 @@ inteira fica para o M1 (supervisor).
 - Mudanças no LLM, no mitigator ou no pipeline. Também não reexecuto o loop Loki/Grafana.
 - Validar contra bugs novos que não vi. Os casos do 109 serviram de treino aqui;
   a medição honesta exige uma rodada nova com bugs inéditos (outro card).
+
+## Errata (AIOPS-112, 12/12/2026) — acrescentada depois; o texto acima não foi alterado
+- **Veto de backoff valia para o incidente inteiro.** Na seção F2, "com backoff
+  … não é storm" foi implementado com uma flag única: uma linha de retry com
+  backoff em qualquer serviço vetava o storm de todos. Além disso, casavam como
+  backoff: `retry after 30s` (o Retry-After do 429, que o cliente do storm ignora),
+  `retrying in 0ms` e `sleeping 0ms` (retry imediato). A palavra `sleeping` sozinha,
+  listada acima, também é fraca. Corrigido no AIOPS-112: o veto vale por serviço
+  emissor, o delay explícito tem de ser > 0 e Retry-After não conta como backoff do
+  cliente. A regra "N ≥ 3" também usava o máximo configurado (`attempt 1/5` contava 5);
+  agora conta as tentativas feitas (numerador ou maior k).
+- **Deadlock composto em `low` caía no padrão `unknown` do mitigator.** O risco
+  registrado em "Confiança" só olhou o ramo de timeout. A causa composta diz
+  "time out" (não casa com a chave `timeout`) e, em `low`, ia para `unknown`, que sugere
+  "verify schema/data compatibility". O deadlock forte, o retry storm e o fd leak iam
+  para `default` (rollback). Corrigido no AIOPS-112 com as chaves `deadlock`,
+  `retry storm` e `file descriptor` no mitigator.
+- **O r1 do 109 termina em `low`, não em `medium`.** A seção "Confiança" diz que
+  `medium` vale para causa específica, incluindo F1, e o critério de pronto pede causa
+  da família. Mas o r1 casa o F1 **composto**, que, depois da revisão do 110
+  (7ad5fd9), sai com confiança `low` de propósito: starvation e fila lenta dão o
+  mesmo log. O teste `test_r1_deadlock` já espera `low`. Vale o teste, não a frase
+  acima.
