@@ -1,0 +1,109 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: aiops100-payment
+    folder: AIOPS-100
+    interval: 10s
+    rules:
+      - uid: aiops100-err
+        title: PaymentSvcHighErrorRate
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          service: payment-svc
+          severity: critical
+          environment: poc-local
+          aiops_scenario: payment-pool-exhaustion
+          aiops_fixture_seed: "101"
+        annotations:
+          summary: payment-svc error rate 38% (threshold 10%)
+          description: "AIOPS-100 PoC, TestData CSV 38,38,38 > 10"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: aiops100-testdata
+            model:
+              refId: A
+              scenarioId: csv_metric_values
+              stringInput: "38,38,38"
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: {type: gt, params: [10]}
+      - uid: aiops100-lat
+        title: PaymentSvcLatencyP95High
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          service: payment-svc
+          severity: critical
+          environment: poc-local
+          aiops_scenario: payment-pool-exhaustion
+          aiops_fixture_seed: "202"
+        annotations:
+          summary: payment-svc p95 latency 4800ms (threshold 1000ms)
+          description: "AIOPS-100 PoC, TestData CSV 4800,4800,4800 > 1000"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: aiops100-testdata
+            model:
+              refId: A
+              scenarioId: csv_metric_values
+              stringInput: "4800,4800,4800"
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: {type: gt, params: [1000]}
+      - uid: aiops100-pool
+        title: PaymentSvcDBPoolSaturation
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          service: payment-svc
+          severity: critical
+          environment: poc-local
+          aiops_scenario: payment-pool-exhaustion
+          aiops_fixture_seed: "303"
+        annotations:
+          summary: payment-svc DB pool usage 100% (threshold 90%)
+          description: "AIOPS-100 PoC, TestData CSV 100,100,100 > 90"
+        data:
+          - refId: A
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: aiops100-testdata
+            model:
+              refId: A
+              scenarioId: csv_metric_values
+              stringInput: "100,100,100"
+          - refId: B
+            datasourceUid: __expr__
+            model: {refId: B, type: reduce, expression: A, reducer: last}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: {type: gt, params: [90]}

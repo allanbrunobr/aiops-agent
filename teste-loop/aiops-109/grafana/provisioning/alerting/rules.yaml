@@ -1,0 +1,139 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: aiops109-toy
+    folder: AIOPS-109
+    interval: 10s
+    rules:
+      - uid: aiops109-r1
+        title: ToyLedgerErrorLogsHigh
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          service: toy-ledger
+          severity: critical
+          environment: poc-local
+          aiops_telemetry: loki
+          aiops_round: r1
+        annotations:
+          summary: "toy-ledger: ERROR lines in last 1m above 5 (LogQL)"
+          description: >-
+            AIOPS-109 sum(count_over_time(
+            {service="toy-ledger",round="r1",level="ERROR"}[1m])) > 5
+        data:
+          - refId: A
+            queryType: range
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: aiops109-loki
+            model:
+              refId: A
+              queryType: range
+              expr: >-
+                sum(count_over_time(
+                {service="toy-ledger",round="r1",level="ERROR"}[1m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              settings: {mode: dropNN}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: {type: gt, params: [5]}
+      - uid: aiops109-r2
+        title: ToyCheckoutErrorLogsHigh
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          service: toy-checkout
+          severity: critical
+          environment: poc-local
+          aiops_telemetry: loki
+          aiops_round: r2
+        annotations:
+          summary: "toy-checkout: ERROR lines in last 1m above 5 (LogQL)"
+          description: >-
+            AIOPS-109 sum(count_over_time(
+            {service="toy-checkout",round="r2",level="ERROR"}[1m])) > 5
+        data:
+          - refId: A
+            queryType: range
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: aiops109-loki
+            model:
+              refId: A
+              queryType: range
+              expr: >-
+                sum(count_over_time(
+                {service="toy-checkout",round="r2",level="ERROR"}[1m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              settings: {mode: dropNN}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: {type: gt, params: [5]}
+      - uid: aiops109-r3
+        title: ToyReportsErrorLogsHigh
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          service: toy-reports
+          severity: critical
+          environment: poc-local
+          aiops_telemetry: loki
+          aiops_round: r3
+        annotations:
+          summary: "toy-reports: ERROR lines in last 1m above 5 (LogQL)"
+          description: >-
+            AIOPS-109 sum(count_over_time(
+            {service="toy-reports",round="r3",level="ERROR"}[1m])) > 5
+        data:
+          - refId: A
+            queryType: range
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: aiops109-loki
+            model:
+              refId: A
+              queryType: range
+              expr: >-
+                sum(count_over_time(
+                {service="toy-reports",round="r3",level="ERROR"}[1m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              settings: {mode: dropNN}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: {type: gt, params: [5]}

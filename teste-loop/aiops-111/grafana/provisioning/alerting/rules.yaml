@@ -1,0 +1,139 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: aiops111-toy
+    folder: AIOPS-111
+    interval: 10s
+    rules:
+      - uid: aiops111-r1
+        title: ToyInventoryErrorLogsHigh
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          service: toy-inventory
+          severity: critical
+          environment: poc-local
+          aiops_telemetry: loki
+          aiops_round: r1
+        annotations:
+          summary: "toy-inventory: ERROR lines in last 1m above 5 (LogQL)"
+          description: >-
+            AIOPS-111 sum(count_over_time(
+            {service="toy-inventory",round="r1",level="ERROR"}[1m])) > 5
+        data:
+          - refId: A
+            queryType: range
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: aiops111-loki
+            model:
+              refId: A
+              queryType: range
+              expr: >-
+                sum(count_over_time(
+                {service="toy-inventory",round="r1",level="ERROR"}[1m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              settings: {mode: dropNN}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: {type: gt, params: [5]}
+      - uid: aiops111-r2
+        title: ToyGeoErrorLogsHigh
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          service: toy-geo
+          severity: critical
+          environment: poc-local
+          aiops_telemetry: loki
+          aiops_round: r2
+        annotations:
+          summary: "toy-geo: ERROR lines in last 1m above 5 (LogQL)"
+          description: >-
+            AIOPS-111 sum(count_over_time(
+            {service="toy-geo",round="r2",level="ERROR"}[1m])) > 5
+        data:
+          - refId: A
+            queryType: range
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: aiops111-loki
+            model:
+              refId: A
+              queryType: range
+              expr: >-
+                sum(count_over_time(
+                {service="toy-geo",round="r2",level="ERROR"}[1m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              settings: {mode: dropNN}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: {type: gt, params: [5]}
+      - uid: aiops111-r3
+        title: ToyOrdersErrorLogsHigh
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          service: toy-orders
+          severity: critical
+          environment: poc-local
+          aiops_telemetry: loki
+          aiops_round: r3
+        annotations:
+          summary: "toy-orders: ERROR lines in last 1m above 5 (LogQL)"
+          description: >-
+            AIOPS-111 sum(count_over_time(
+            {service="toy-orders",round="r3",level="ERROR"}[1m])) > 5
+        data:
+          - refId: A
+            queryType: range
+            relativeTimeRange: {from: 300, to: 0}
+            datasourceUid: aiops111-loki
+            model:
+              refId: A
+              queryType: range
+              expr: >-
+                sum(count_over_time(
+                {service="toy-orders",round="r3",level="ERROR"}[1m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              settings: {mode: dropNN}
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: {type: gt, params: [5]}

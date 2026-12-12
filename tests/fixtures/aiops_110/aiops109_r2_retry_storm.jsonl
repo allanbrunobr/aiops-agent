@@ -1,0 +1,97 @@
+{"level": "INFO", "service": "toy-checkout", "msg": "toy-checkout starting (round r2)"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-1 priced total=39.98 in 112ms"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-2 priced total=59.97 in 111ms"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-3 priced total=19.99 in 138ms"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 2/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 3/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 4/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 5/5"}
+{"level": "ERROR", "service": "toy-checkout", "msg": "checkout co-4 failed: pricing unavailable after 5 attempts (last status 503)"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-5 priced total=59.97 in 109ms"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-6 priced total=19.99 in 129ms"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-7 priced total=79.96 in 112ms"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 2/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 3/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 4/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 5/5"}
+{"level": "ERROR", "service": "toy-checkout", "msg": "checkout co-8 failed: pricing unavailable after 5 attempts (last status 503)"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-9 priced total=39.98 in 131ms"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-10 priced total=99.95 in 128ms"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-11 priced total=59.97 in 140ms"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 2/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 3/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 4/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 5/5"}
+{"level": "ERROR", "service": "toy-checkout", "msg": "checkout co-12 failed: pricing unavailable after 5 attempts (last status 503)"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-13 priced total=99.95 in 132ms"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-14 priced total=59.97 in 102ms"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-15 priced total=59.97 in 125ms"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 2/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 3/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 4/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 5/5"}
+{"level": "ERROR", "service": "toy-checkout", "msg": "checkout co-16 failed: pricing unavailable after 5 attempts (last status 503)"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-17 priced total=79.96 in 133ms"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-18 priced total=19.99 in 120ms"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-19 priced total=79.96 in 105ms"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 2/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 3/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 4/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 5/5"}
+{"level": "ERROR", "service": "toy-checkout", "msg": "checkout co-20 failed: pricing unavailable after 5 attempts (last status 503)"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-21 priced total=19.99 in 105ms"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-22 priced total=79.96 in 133ms"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-23 priced total=39.98 in 111ms"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 2/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 3/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 4/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 5/5"}
+{"level": "ERROR", "service": "toy-checkout", "msg": "checkout co-24 failed: pricing unavailable after 5 attempts (last status 503)"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-25 priced total=99.95 in 107ms"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-26 priced total=19.99 in 101ms"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-27 priced total=39.98 in 108ms"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 2/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 3/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 4/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 5/5"}
+{"level": "ERROR", "service": "toy-checkout", "msg": "checkout co-28 failed: pricing unavailable after 5 attempts (last status 503)"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-29 priced total=39.98 in 107ms"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-30 priced total=99.95 in 135ms"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-31 priced total=59.97 in 103ms"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 2/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 3/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 4/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 5/5"}
+{"level": "ERROR", "service": "toy-checkout", "msg": "checkout co-32 failed: pricing unavailable after 5 attempts (last status 503)"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-33 priced total=99.95 in 105ms"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-34 priced total=39.98 in 132ms"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-35 priced total=99.95 in 104ms"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 2/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 3/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 4/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 5/5"}
+{"level": "ERROR", "service": "toy-checkout", "msg": "checkout co-36 failed: pricing unavailable after 5 attempts (last status 503)"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-37 priced total=19.99 in 102ms"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-38 priced total=39.98 in 100ms"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-39 priced total=19.99 in 120ms"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 2/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 3/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 4/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 5/5"}
+{"level": "ERROR", "service": "toy-checkout", "msg": "checkout co-40 failed: pricing unavailable after 5 attempts (last status 503)"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-41 priced total=39.98 in 135ms"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-42 priced total=19.99 in 105ms"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-43 priced total=59.97 in 100ms"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 2/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 3/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 4/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 5/5"}
+{"level": "ERROR", "service": "toy-checkout", "msg": "checkout co-44 failed: pricing unavailable after 5 attempts (last status 503)"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-45 priced total=19.99 in 100ms"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-46 priced total=79.96 in 104ms"}
+{"level": "INFO", "service": "toy-checkout", "msg": "checkout co-47 priced total=59.97 in 112ms"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 2/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 3/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 4/5"}
+{"level": "WARN", "service": "toy-checkout", "msg": "pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt 5/5"}
+{"level": "ERROR", "service": "toy-checkout", "msg": "checkout co-48 failed: pricing unavailable after 5 attempts (last status 503)"}

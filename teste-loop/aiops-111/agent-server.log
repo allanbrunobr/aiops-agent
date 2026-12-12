@@ -1,0 +1,101 @@
+2026-12-12 00:37:17 [info     ] normalizer.registered          cls=DatabricksNormalizer source=databricks
+2026-12-12 00:37:17 [info     ] normalizer.registered          cls=GrafanaNormalizer source=grafana
+2026-12-12 00:37:17 [info     ] normalizer.registered          cls=PagerDutyNormalizer source=pagerduty
+2026-12-12 00:37:18 [info     ] slack.dry_run_mode             channel=#incidents
+INFO:     Started server process [1]
+INFO:     Waiting for application startup.
+2026-12-12 00:37:18 [info     ] pipeline_runner.started        max_concurrent=3 max_queued=10
+2026-12-12 00:37:18 [info     ] webhook_server.started         port=47890
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:47890 (Press CTRL+C to quit)
+INFO:     127.0.0.1:41868 - "GET /health HTTP/1.1" 200 OK
+2026-12-12 00:38:25 [debug    ] dedup.recorded                 correlation_id=inc-20261212-e40b72bc fingerprint=340e77f8ab10e25e ttl_seconds=300
+2026-12-12 00:38:25 [info     ] webhook.accepted               alert_severity=critical alert_title=ToyInventoryErrorLogsHigh correlation_id=inc-20261212-88535191 service=toy-inventory source=grafana
+INFO:     172.29.0.3:38720 - "POST /webhook HTTP/1.1" 202 Accepted
+2026-12-12 00:38:25 [info     ] pipeline.started               correlation_id=inc-20261212-e40b72bc service=toy-inventory severity=critical source=grafana
+2026-12-12 00:38:25 [info     ] pipeline.telemetry_fixture     correlation_id=inc-20261212-e40b72bc reason='label aiops_telemetry=loki (http://aiops111-loki:3100)' severity=critical source=grafana telemetry_source='loki:{service="toy-inventory",round="r1"}:lines=369'
+2026-12-12 00:38:25 [info     ] slack.dry_run                  action=post_initial blocks=[{'type': 'header', 'text': {'type': 'plain_text', 'text': 'Incident: inc-20261212-e40b72bc'}}, {'type': 'section', 'text': {'type': 'mrkdwn', 'text': '*Incident detected*\nSeverity: `unknown` | Service: `toy-inventory`\nStatus: :hourglass_flowing_sand: *Diagnosing...*'}}, {'type': 'divider'}] channel=#incidents correlation_id=inc-20261212-e40b72bc
+2026-12-12 00:38:25 [info     ] pipeline.started               node_count=9 pipeline=incident_response
+2026-12-12 00:38:25 [info     ] safety.sanitizer.completed     abstraction_map_size=0 correlation_id=inc-20261212-e40b72bc logs_sanitized=369 metrics_sanitized=0 traces_sanitized=0 verdict=SANITIZED
+2026-12-12 00:38:25 [info     ] node.completed                 duration_ms=26.8 node_id=sanitizer
+2026-12-12 00:38:25 [info     ] node.completed                 duration_ms=47.6 node_id=aggregator
+2026-12-12 00:38:25 [info     ] node.completed                 duration_ms=4.2 node_id=context_compressor
+2026-12-12 00:38:25 [info     ] node.completed                 duration_ms=21.2 node_id=predictive
+2026-12-12 00:38:25 [info     ] node.using_fallback            node_id=diagnoser reason=no_llm
+2026-12-12 00:38:25 [info     ] node.completed                 duration_ms=18.9 node_id=diagnoser
+2026-12-12 00:38:25 [info     ] safety.version_validator       correlation_id= duration_ms=1 input_summary='Command: kubectl rollout undo deployment/toy-inventory' output_summary='Remediation approved' rationale='Remediation approved: SAFE' risk=SAFE triggered_rule=None verdict=pass
+2026-12-12 00:38:25 [info     ] safety.version_validator.completed correlation_id=inc-20261212-e40b72bc risk_level=SAFE verdict=SAFE
+2026-12-12 00:38:25 [info     ] node.completed                 duration_ms=10.1 node_id=version_validator
+2026-12-12 00:38:25 [info     ] safety.pre_validator           blast_radius=1 correlation_id= duration_ms=1 input_summary='Command: kubectl rollout undo deployment/toy-inventory' output_summary='Action forwarded to TNR check' rationale='Action approved. Risk score: 23.0, Blast radius: 1 services' risk_score=23.0 triggered_rule=None verdict=pass
+2026-12-12 00:38:25 [info     ] safety.pre_validator.completed approval_status=pending_approval correlation_id=inc-20261212-e40b72bc risk_level=MEDIUM verdict=pending_approval
+2026-12-12 00:38:25 [info     ] node.completed                 duration_ms=6.4 node_id=pre_validator
+2026-12-12 00:38:25 [info     ] safety.tnr.skipped             correlation_id=inc-20261212-e40b72bc reason=no_health_snapshots verdict=N/A
+2026-12-12 00:38:25 [info     ] node.completed                 duration_ms=0.2 node_id=tnr
+2026-12-12 00:38:25 [info     ] node.using_fallback            node_id=postmortem reason=no_llm
+2026-12-12 00:38:25 [info     ] node.completed                 duration_ms=7.7 node_id=postmortem
+2026-12-12 00:38:25 [info     ] pipeline.completed             all_success=True nodes_run=9 pipeline=incident_response
+2026-12-12 00:38:25 [info     ] pipeline.state_saved           correlation_id=inc-20261212-e40b72bc incident_id=inc-20261212-e40b72bc severity=critical source=grafana
+2026-12-12 00:38:25 [info     ] pipeline.executed              correlation_id=inc-20261212-e40b72bc duration_ms=145.2 root_cause='Deadlock or lock contention in toy-inventory (lock waits / deadlock reported by the lock manager)' safety_verdict=NEEDS_REVIEW severity=critical source=grafana telemetry_source='loki:{service="toy-inventory",round="r1"}:lines=369'
+2026-12-12 00:38:25 [info     ] pipeline.card_draft_written    correlation_id=inc-20261212-e40b72bc path=/aiops/rascunhos/20261212T003825Z-toyinventoryerrorlogshigh-inc-20261212-e40b72bc.md severity=critical source=grafana
+2026-12-12 00:38:25 [info     ] slack.dry_run                  action=post_final blocks=[{'type': 'header', 'text': {'type': 'plain_text', 'text': 'Diagnosis Complete: inc-20261212-e40b72bc'}}, {'type': 'section', 'text': {'type': 'mrkdwn', 'text': '*Root Cause:*\nDeadlock or lock contention in toy-inventory (lock waits / deadlock reported by the lock manager)\n\n*Evidence:*\n  None'}}, {'type': 'divider'}, {'type': 'section', 'fields': [{'type': 'mrkdwn', 'text': '*Confidence:*\n:red_circle: 0%'}, {'type': 'mrkdwn', 'text': '*Risk Level:*\n`unknown`'}, {'type': 'mrkdwn', 'text': '*Blast Radius:*\n`unknown`'}, {'type': 'mrkdwn', 'text': '*Duration:*\n?ms'}]}, {'type': 'divider'}, {'type': 'section', 'text': {'type': 'mrkdwn', 'text': '*Proposed Fix:*\n```N/A```'}}, {'type': 'context', 'elements': [{'type': 'mrkdwn', 'text': 'AIOps Agent | inc-20261212-e40b72bc'}]}] channel=#incidents correlation_id=inc-20261212-e40b72bc
+2026-12-12 00:38:25 [info     ] pipeline.completed             correlation_id=inc-20261212-e40b72bc severity=critical source=grafana
+2026-12-12 00:39:08 [debug    ] dedup.recorded                 correlation_id=inc-20261212-6cbee98c fingerprint=57d091d0f907a5cd ttl_seconds=300
+2026-12-12 00:39:08 [info     ] webhook.accepted               alert_severity=critical alert_title=ToyGeoErrorLogsHigh correlation_id=inc-20261212-b5885bdc service=toy-geo source=grafana
+INFO:     172.29.0.3:56200 - "POST /webhook HTTP/1.1" 202 Accepted
+2026-12-12 00:39:08 [info     ] pipeline.started               correlation_id=inc-20261212-6cbee98c service=toy-geo severity=critical source=grafana
+2026-12-12 00:39:08 [info     ] pipeline.telemetry_fixture     correlation_id=inc-20261212-6cbee98c reason='label aiops_telemetry=loki (http://aiops111-loki:3100)' severity=critical source=grafana telemetry_source='loki:{service="toy-geo",round="r2"}:lines=397'
+2026-12-12 00:39:08 [info     ] slack.dry_run                  action=post_initial blocks=[{'type': 'header', 'text': {'type': 'plain_text', 'text': 'Incident: inc-20261212-6cbee98c'}}, {'type': 'section', 'text': {'type': 'mrkdwn', 'text': '*Incident detected*\nSeverity: `unknown` | Service: `toy-geo`\nStatus: :hourglass_flowing_sand: *Diagnosing...*'}}, {'type': 'divider'}] channel=#incidents correlation_id=inc-20261212-6cbee98c
+2026-12-12 00:39:08 [info     ] pipeline.started               node_count=9 pipeline=incident_response
+2026-12-12 00:39:08 [info     ] safety.sanitizer.completed     abstraction_map_size=0 correlation_id=inc-20261212-6cbee98c logs_sanitized=397 metrics_sanitized=0 traces_sanitized=0 verdict=SANITIZED
+2026-12-12 00:39:08 [info     ] node.completed                 duration_ms=10.8 node_id=sanitizer
+2026-12-12 00:39:08 [info     ] node.completed                 duration_ms=2.9 node_id=aggregator
+2026-12-12 00:39:08 [info     ] node.completed                 duration_ms=0.1 node_id=context_compressor
+2026-12-12 00:39:08 [info     ] node.completed                 duration_ms=0.2 node_id=predictive
+2026-12-12 00:39:08 [info     ] node.using_fallback            node_id=diagnoser reason=no_llm
+2026-12-12 00:39:08 [info     ] node.completed                 duration_ms=0.3 node_id=diagnoser
+2026-12-12 00:39:08 [info     ] safety.version_validator       correlation_id= duration_ms=0 input_summary='Command: kubectl rollout undo deployment/toy-geo' output_summary='Remediation approved' rationale='Remediation approved: SAFE' risk=SAFE triggered_rule=None verdict=pass
+2026-12-12 00:39:08 [info     ] safety.version_validator.completed correlation_id=inc-20261212-6cbee98c risk_level=SAFE verdict=SAFE
+2026-12-12 00:39:08 [info     ] node.completed                 duration_ms=0.5 node_id=version_validator
+2026-12-12 00:39:08 [info     ] safety.pre_validator           blast_radius=1 correlation_id= duration_ms=0 input_summary='Command: kubectl rollout undo deployment/toy-geo' output_summary='Action forwarded to TNR check' rationale='Action approved. Risk score: 23.0, Blast radius: 1 services' risk_score=23.0 triggered_rule=None verdict=pass
+2026-12-12 00:39:08 [info     ] safety.pre_validator.completed approval_status=pending_approval correlation_id=inc-20261212-6cbee98c risk_level=MEDIUM verdict=pending_approval
+2026-12-12 00:39:08 [info     ] node.completed                 duration_ms=0.4 node_id=pre_validator
+2026-12-12 00:39:08 [info     ] safety.tnr.skipped             correlation_id=inc-20261212-6cbee98c reason=no_health_snapshots verdict=N/A
+2026-12-12 00:39:08 [info     ] node.completed                 duration_ms=0.3 node_id=tnr
+2026-12-12 00:39:08 [info     ] node.using_fallback            node_id=postmortem reason=no_llm
+2026-12-12 00:39:08 [info     ] node.completed                 duration_ms=0.2 node_id=postmortem
+2026-12-12 00:39:08 [info     ] pipeline.completed             all_success=True nodes_run=9 pipeline=incident_response
+2026-12-12 00:39:08 [info     ] pipeline.state_saved           correlation_id=inc-20261212-6cbee98c incident_id=inc-20261212-6cbee98c severity=critical source=grafana
+2026-12-12 00:39:08 [info     ] pipeline.executed              correlation_id=inc-20261212-6cbee98c duration_ms=17.0 root_cause='Retry storm in toy-geo: retries without backoff amplify load on an overloaded dependency (503/429)' safety_verdict=NEEDS_REVIEW severity=critical source=grafana telemetry_source='loki:{service="toy-geo",round="r2"}:lines=397'
+2026-12-12 00:39:08 [info     ] pipeline.card_draft_written    correlation_id=inc-20261212-6cbee98c path=/aiops/rascunhos/20261212T003908Z-toygeoerrorlogshigh-inc-20261212-6cbee98c.md severity=critical source=grafana
+2026-12-12 00:39:08 [info     ] slack.dry_run                  action=post_final blocks=[{'type': 'header', 'text': {'type': 'plain_text', 'text': 'Diagnosis Complete: inc-20261212-6cbee98c'}}, {'type': 'section', 'text': {'type': 'mrkdwn', 'text': '*Root Cause:*\nRetry storm in toy-geo: retries without backoff amplify load on an overloaded dependency (503/429)\n\n*Evidence:*\n  None'}}, {'type': 'divider'}, {'type': 'section', 'fields': [{'type': 'mrkdwn', 'text': '*Confidence:*\n:red_circle: 0%'}, {'type': 'mrkdwn', 'text': '*Risk Level:*\n`unknown`'}, {'type': 'mrkdwn', 'text': '*Blast Radius:*\n`unknown`'}, {'type': 'mrkdwn', 'text': '*Duration:*\n?ms'}]}, {'type': 'divider'}, {'type': 'section', 'text': {'type': 'mrkdwn', 'text': '*Proposed Fix:*\n```N/A```'}}, {'type': 'context', 'elements': [{'type': 'mrkdwn', 'text': 'AIOps Agent | inc-20261212-6cbee98c'}]}] channel=#incidents correlation_id=inc-20261212-6cbee98c
+2026-12-12 00:39:08 [info     ] pipeline.completed             correlation_id=inc-20261212-6cbee98c severity=critical source=grafana
+2026-12-12 00:39:46 [debug    ] dedup.recorded                 correlation_id=inc-20261212-f1084c3a fingerprint=cd1cccf768679ba4 ttl_seconds=300
+2026-12-12 00:39:46 [info     ] webhook.accepted               alert_severity=critical alert_title=ToyOrdersErrorLogsHigh correlation_id=inc-20261212-f1b502d6 service=toy-orders source=grafana
+INFO:     172.29.0.3:36558 - "POST /webhook HTTP/1.1" 202 Accepted
+2026-12-12 00:39:46 [info     ] pipeline.started               correlation_id=inc-20261212-f1084c3a service=toy-orders severity=critical source=grafana
+2026-12-12 00:39:46 [info     ] pipeline.telemetry_fixture     correlation_id=inc-20261212-f1084c3a reason='label aiops_telemetry=loki (http://aiops111-loki:3100)' severity=critical source=grafana telemetry_source='loki:{service="toy-orders",round="r3"}:lines=149'
+2026-12-12 00:39:46 [info     ] slack.dry_run                  action=post_initial blocks=[{'type': 'header', 'text': {'type': 'plain_text', 'text': 'Incident: inc-20261212-f1084c3a'}}, {'type': 'section', 'text': {'type': 'mrkdwn', 'text': '*Incident detected*\nSeverity: `unknown` | Service: `toy-orders`\nStatus: :hourglass_flowing_sand: *Diagnosing...*'}}, {'type': 'divider'}] channel=#incidents correlation_id=inc-20261212-f1084c3a
+2026-12-12 00:39:46 [info     ] pipeline.started               node_count=9 pipeline=incident_response
+2026-12-12 00:39:46 [info     ] safety.sanitizer.completed     abstraction_map_size=0 correlation_id=inc-20261212-f1084c3a logs_sanitized=149 metrics_sanitized=0 traces_sanitized=0 verdict=SANITIZED
+2026-12-12 00:39:46 [info     ] node.completed                 duration_ms=4.3 node_id=sanitizer
+2026-12-12 00:39:46 [info     ] node.completed                 duration_ms=1.4 node_id=aggregator
+2026-12-12 00:39:46 [info     ] node.completed                 duration_ms=0.1 node_id=context_compressor
+2026-12-12 00:39:46 [info     ] node.completed                 duration_ms=0.3 node_id=predictive
+2026-12-12 00:39:46 [info     ] node.using_fallback            node_id=diagnoser reason=no_llm
+2026-12-12 00:39:46 [info     ] node.completed                 duration_ms=0.4 node_id=diagnoser
+2026-12-12 00:39:46 [info     ] safety.version_validator       correlation_id= duration_ms=0 input_summary='Command: kubectl rollout undo deployment/toy-orders' output_summary='Remediation approved' rationale='Remediation approved: SAFE' risk=SAFE triggered_rule=None verdict=pass
+2026-12-12 00:39:46 [info     ] safety.version_validator.completed correlation_id=inc-20261212-f1084c3a risk_level=SAFE verdict=SAFE
+2026-12-12 00:39:46 [info     ] node.completed                 duration_ms=0.6 node_id=version_validator
+2026-12-12 00:39:46 [info     ] safety.pre_validator           blast_radius=1 correlation_id= duration_ms=0 input_summary='Command: kubectl rollout undo deployment/toy-orders' output_summary='Action forwarded to TNR check' rationale='Action approved. Risk score: 28.0, Blast radius: 1 services' risk_score=28.0 triggered_rule=None verdict=pass
+2026-12-12 00:39:46 [info     ] safety.pre_validator.completed approval_status=pending_approval correlation_id=inc-20261212-f1084c3a risk_level=MEDIUM verdict=pending_approval
+2026-12-12 00:39:46 [info     ] node.completed                 duration_ms=0.4 node_id=pre_validator
+2026-12-12 00:39:46 [info     ] safety.tnr.skipped             correlation_id=inc-20261212-f1084c3a reason=no_health_snapshots verdict=N/A
+2026-12-12 00:39:46 [info     ] node.completed                 duration_ms=0.3 node_id=tnr
+2026-12-12 00:39:46 [info     ] node.using_fallback            node_id=postmortem reason=no_llm
+2026-12-12 00:39:46 [info     ] node.completed                 duration_ms=0.2 node_id=postmortem
+2026-12-12 00:39:46 [info     ] pipeline.completed             all_success=True nodes_run=9 pipeline=incident_response
+2026-12-12 00:39:46 [info     ] pipeline.state_saved           correlation_id=inc-20261212-f1084c3a incident_id=inc-20261212-f1084c3a severity=critical source=grafana
+2026-12-12 00:39:46 [info     ] pipeline.executed              correlation_id=inc-20261212-f1084c3a duration_ms=10.0 root_cause='Unknown fault type detected in toy-orders' safety_verdict=NEEDS_REVIEW severity=critical source=grafana telemetry_source='loki:{service="toy-orders",round="r3"}:lines=149'
+2026-12-12 00:39:46 [info     ] pipeline.card_draft_written    correlation_id=inc-20261212-f1084c3a path=/aiops/rascunhos/20261212T003946Z-toyorderserrorlogshigh-inc-20261212-f1084c3a.md severity=critical source=grafana
+2026-12-12 00:39:46 [info     ] slack.dry_run                  action=post_final blocks=[{'type': 'header', 'text': {'type': 'plain_text', 'text': 'Diagnosis Complete: inc-20261212-f1084c3a'}}, {'type': 'section', 'text': {'type': 'mrkdwn', 'text': '*Root Cause:*\nUnknown fault type detected in toy-orders\n\n*Evidence:*\n  None'}}, {'type': 'divider'}, {'type': 'section', 'fields': [{'type': 'mrkdwn', 'text': '*Confidence:*\n:red_circle: 0%'}, {'type': 'mrkdwn', 'text': '*Risk Level:*\n`unknown`'}, {'type': 'mrkdwn', 'text': '*Blast Radius:*\n`unknown`'}, {'type': 'mrkdwn', 'text': '*Duration:*\n?ms'}]}, {'type': 'divider'}, {'type': 'section', 'text': {'type': 'mrkdwn', 'text': '*Proposed Fix:*\n```N/A```'}}, {'type': 'context', 'elements': [{'type': 'mrkdwn', 'text': 'AIOps Agent | inc-20261212-f1084c3a'}]}] channel=#incidents correlation_id=inc-20261212-f1084c3a
+2026-12-12 00:39:46 [info     ] pipeline.completed             correlation_id=inc-20261212-f1084c3a severity=critical source=grafana
