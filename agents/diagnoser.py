@@ -117,17 +117,33 @@ _RE_RETRY_NEG = re.compile(
     r"\b(?:no|without|not|never|won't|will not) retr\w*|\b(?:1|one|single) attempt\b"
 )
 _RE_RETRY = re.compile(r"\bretr(?:y|ying|ies|ied)\b|\battempts?\b")
-# Contagens: "attempt 3/5", "retry 4 of 6", "after 5 attempts|retries".
+# Contagens de tentativas FEITAS (AIOPS-112): em "attempt 3/5" e "retry 4 of 6"
+# vale o numerador (k); em "after 5 attempts|retries|tries", o N.
 _RE_RETRY_COUNT = re.compile(
-    r"\b(?:attempt|retry)\s+(\d+)\s*(?:/|of)\s*(\d+)"
+    r"\b(?:attempt|retry)\s+(\d+)\s*(?:/|of)\s*\d+"
     r"|\bafter\s+(\d+)\s+(?:attempts|retries|tries)\b"
 )
 _RETRY_N_MIN = 3  # PLANO: retries repetidos = N >= 3 tentativas
-# Backoff explícito. "delay" sozinho ("high delay") não conta.
-_RE_BACKOFF = re.compile(
-    r"backoff|back-off|jitter|retr(?:y|ying) (?:in|after) \d"
-    r"|sleep(?:ing)? (?:for )?\d|delay(?:ed|ing)? (?:of |for |by )?\d|retry delay"
+# Retry-After (header/dica do servidor no 429/503) não é backoff do cliente nem
+# retentativa: sai do texto antes dos testes. "retrying after 2s" (gerúndio,
+# redação de cliente) não casa aqui e continua contando como delay do cliente.
+_RE_RETRY_AFTER = re.compile(
+    r"\bretry[- ]after\b\s*[:=]?\s*(?:\d+(?:\.\d+)?\s*(?:ms|s|secs?|seconds?|m|min)?\b)?"
 )
+# Backoff negado: "without backoff", "no jitter", "backoff disabled".
+_RE_BACKOFF_NEG = re.compile(
+    r"\b(?:no|without|zero|disabled)\s+(?:backoff|back-off|jitter|delay)\b"
+    r"|\b(?:backoff|back-off|jitter)\s*[:=]?\s*(?:off|disabled|none)\b"
+)
+# Delay explícito do cliente; só vale se o número for > 0 ("in 0ms" não é
+# backoff). "delay" sozinho ("high delay") não conta.
+_RE_BACKOFF_DELAY = re.compile(
+    r"(?:\bretr(?:y|ying) (?:in|after)|\bsleep(?:ing)?(?: for)?"
+    r"|\bdelay(?:ed|ing)?(?: of| for| by)?|\bback-?off|\bjitter)"
+    r"\s*[:=]?\s*(\d+(?:\.\d+)?)\s*(?:ms|s|secs?|seconds?|m|min)?\b"
+)
+# Sem número: a palavra basta ("exponential backoff with jitter").
+_RE_BACKOFF_WORD = re.compile(r"backoff|back-off|jitter|retry delay")
 _RETRY_STORM_MIN = 10  # linhas de retry contra dependência sobrecarregada
 _COMPOSITE_DEADLOCK_MIN = 3  # timeouts esperando trabalho interno
 
@@ -137,9 +153,23 @@ def _heur_text(tpl) -> str:
     return f"{tpl.template} {samples}".lower()
 
 
+def _retry_clean(text: str) -> str:
+    """Tira negações de retry e o Retry-After do servidor."""
+    return _RE_RETRY_NEG.sub(" ", _RE_RETRY_AFTER.sub(" ", text))
+
+
+def _retry_word(text: str) -> bool:
+    """Há palavra de retry do cliente (sem negação, sem contar Retry-After)."""
+    return bool(_RE_RETRY.search(_retry_clean(text)))
+
+
 def _retry_signal(text: str) -> bool:
-    """Retry repetido: palavra de retry (sem negação) e, se houver contagem, N >= 3."""
-    text = _RE_RETRY_NEG.sub(" ", text)
+    """Retry repetido: palavra de retry e, se houver contagem, N >= 3 FEITAS.
+
+    N é o maior k observado (numerador de "attempt k/M") ou o N de
+    "after N attempts"; o máximo configurado (M) não conta.
+    """
+    text = _retry_clean(text)
     if not _RE_RETRY.search(text):
         return False
     counts = [int(g) for m in _RE_RETRY_COUNT.finditer(text) for g in m.groups() if g]
@@ -148,16 +178,34 @@ def _retry_signal(text: str) -> bool:
     return bool(re.search(r"\bretr(?:ying|ied|ies)\b", text))
 
 
+def _has_backoff(text: str) -> bool:
+    """Backoff do CLIENTE: delay explícito > 0, ou a palavra, sem negação.
+
+    Retry-After (dica do servidor) não conta: o cliente que o ignora é o storm.
+    Se há delays explícitos, decide por eles (todos 0 = retry imediato).
+    """
+    text = _RE_BACKOFF_NEG.sub(" ", _RE_RETRY_AFTER.sub(" ", text))
+    delays = [float(d) for d in _RE_BACKOFF_DELAY.findall(text)]
+    if delays:
+        return any(d > 0 for d in delays)
+    return bool(_RE_BACKOFF_WORD.search(text))
+
+
 def _detect_extra_family(templates, primary_service: str):
-    """Retorna (root_cause, evidence, confidence) para fd leak, deadlock ou retry storm.
+    """Retorna (root_cause, evidence, confidence, service) para fd leak, deadlock
+    ou retry storm.
 
     ``None`` se nenhuma família casar. Ordem: fd leak (sinal inequívoco),
     deadlock explícito, retry storm, deadlock composto (timeout esperando fila
-    ou resultado interno, sem sinal de rede).
+    ou resultado interno, sem sinal de rede). ``service`` é o serviço da causa:
+    o primary, salvo no retry storm, que cita a fonte do storm.
     """
-    fd, dl_strong, dl_comp, storm = [], [], [], []
-    storm_count = 0
-    backoff_seen = False  # backoff em qualquer linha de retry do incidente
+    fd, dl_strong, dl_comp = [], [], []
+    # Retry storm por fonte (serviço emissor, AIOPS-112): o backoff de uma fonte
+    # não veta o storm de outra.
+    storm: dict[str, list[str]] = {}
+    storm_count: dict[str, int] = {}
+    backoff_src: set[str] = set()
     for tpl in templates:
         if tpl.level not in _HEUR_LEVELS:
             continue
@@ -175,12 +223,15 @@ def _detect_extra_family(templates, primary_service: str):
             and not _RE_NETWORK.search(text)
         ):
             dl_comp.append(ev)
-        if _RE_OVERLOAD.search(text) and _retry_signal(text):
-            if _RE_BACKOFF.search(text):
-                backoff_seen = True
-            else:
-                storm.append(ev)
-                storm_count += tpl.count
+        if _RE_OVERLOAD.search(text) and _retry_word(text):
+            srcs = tpl.services or {primary_service}
+            if _has_backoff(text):
+                # Backoff veta a fonte mesmo com uma só tentativa ("attempt 1/3").
+                backoff_src.update(srcs)
+            elif _retry_signal(text):
+                for src in srcs:
+                    storm.setdefault(src, []).append(ev)
+                    storm_count[src] = storm_count.get(src, 0) + tpl.count
     svc = primary_service
     if fd:
         return (
@@ -188,6 +239,7 @@ def _detect_extra_family(templates, primary_service: str):
             "or sockets opened and not closed until the nofile limit",
             [f"FD exhaustion: {e}" for e in fd],
             "medium",
+            svc,
         )
     if dl_strong:
         return (
@@ -195,13 +247,20 @@ def _detect_extra_family(templates, primary_service: str):
             "by the lock manager)",
             [f"Lock wait: {e}" for e in dl_strong],
             "medium",
+            svc,
         )
-    if storm and storm_count >= _RETRY_STORM_MIN and not backoff_seen:
+    storm_srcs = [
+        s for s in storm if s not in backoff_src and storm_count[s] >= _RETRY_STORM_MIN
+    ]
+    if storm_srcs:
+        # Maior volume de retries; no empate, o primary (saída igual à antiga).
+        src = max(storm_srcs, key=lambda s: (storm_count[s], s == svc, s))
         return (
-            f"Retry storm in {svc}: retries without backoff amplify load on an "
+            f"Retry storm in {src}: retries without backoff amplify load on an "
             "overloaded dependency (503/429)",
-            [f"Retries vs overloaded dependency: {e}" for e in storm],
+            [f"Retries vs overloaded dependency: {e}" for e in storm[src]],
             "medium",
+            src,
         )
     if dl_comp:
         return (
@@ -211,6 +270,7 @@ def _detect_extra_family(templates, primary_service: str):
             # Inferido (sem a palavra lock/deadlock): starvation e fila lenta dão
             # o mesmo log, então não sobe a confiança.
             "low",
+            svc,
         )
     return None
 
@@ -1082,10 +1142,11 @@ class DiagnosisAgent:
         # Famílias extras (AIOPS-110) só quando pool/memória não casaram, para
         # não mudar o resultado das regras existentes.
         extra_confidence = None
+        focus_service = primary_service
         if not known_pattern_matched:
             extra = _detect_extra_family(report.log_templates, primary_service)
             if extra is not None:
-                root_cause, extra_evidence, extra_confidence = extra
+                root_cause, extra_evidence, extra_confidence, focus_service = extra
                 evidence = extra_evidence + evidence
                 known_pattern_matched = True
 
@@ -1099,6 +1160,12 @@ class DiagnosisAgent:
         if primary_service in affected:
             affected.remove(primary_service)
             affected.insert(0, primary_service)
+        # Storm de outra fonte (AIOPS-112): a fonte vai para o topo, que é o
+        # alvo do mitigator.
+        if focus_service != primary_service:
+            if focus_service in affected:
+                affected.remove(focus_service)
+            affected.insert(0, focus_service)
 
         # Confidence depende de padrões reconhecidos: "medium" se match, "low" se não.
         if known_pattern_matched:

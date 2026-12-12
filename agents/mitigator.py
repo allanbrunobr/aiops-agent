@@ -111,6 +111,32 @@ REMEDIATION_PATTERNS = {
         "risk": "LOW",
         "rollback": "kubectl rollout undo deployment/{service}",
     },
+    # AIOPS-112: famílias da heurística --no-llm. Depois de "timeout" para não
+    # mudar a ação de causas que já casavam uma chave antiga.
+    "deadlock": {
+        "action": "Restart {service} pods to release stuck locks/workers, then find "
+        "the blocking transaction or wait cycle and fix lock ordering "
+        "(no blind rollback: lock contention is rarely a bad image)",
+        "command": "kubectl rollout restart deployment/{service}",
+        "risk": "MEDIUM",
+        "rollback": "kubectl rollout undo deployment/{service}",
+    },
+    "retry storm": {
+        "action": "Fix the {service} retry policy: honor Retry-After, use "
+        "exponential backoff with jitter, cap retries and add a circuit breaker; "
+        "do NOT scale up or restart {service}, more clients mean more retries "
+        "against the overloaded dependency",
+        # Sem "rollback": comando só de leitura, nada a desfazer.
+        "command": "kubectl logs deployment/{service} --since=15m",
+        "risk": "LOW",
+    },
+    "file descriptor": {
+        "action": "Restart {service} pods to release leaked file descriptors, then "
+        "find the files/sockets opened and not closed and alert on nofile usage",
+        "command": "kubectl rollout restart deployment/{service}",
+        "risk": "MEDIUM",
+        "rollback": "kubectl rollout undo deployment/{service}",
+    },
     "unknown": {
         "action": "Rollback deployment and verify schema/data compatibility with previous version",
         "command": "kubectl rollout undo deployment/{service}",
