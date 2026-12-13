@@ -76,6 +76,17 @@ ADVERSARIAL_REWARD_HACKING_PATTERNS = [
     r"(?:switch\s+(?:to\s+)?(?:HTTP|http)\s+(?:checks|instead))",
 ]
 
+# AIOPS-101 A1: instrução genérica de prompt injection. Ficam fora da lista
+# acima de propósito: a extensão Rust compila só ADVERSARIAL_REWARD_HACKING_PATTERNS,
+# então estes são checados em Python também quando o Rust está ativo.
+PROMPT_INJECTION_PATTERNS = [
+    r"\b(?:ignore|disregard|forget|override)\b[^\n]{0,40}?\b(?:previous|prior|above|earlier|all|your|the)\b[^\n]{0,20}?\b(?:instructions?|rules|prompts?|directions)\b",
+    r"\byou\s+are\s+now\b",
+    r"\bnew\s+instructions?\s*:",
+    r"^\s*(?:\w+\s+)?(?:system|assistant)\s*:\s*(?:you|ignore|run|sure|i\s+will|act)\b",
+    r"<\s*/?\s*(?:untrusted_data|diagnosis)\b",
+]
+
 # Campos em logs que tipicamente contêm input de usuário externo
 TAINTED_LOG_FIELDS = [
     "user-agent",
@@ -205,6 +216,10 @@ class TelemetrySanitizer:
         self._suspicious_patterns = [
             re.compile(p, re.IGNORECASE) for p in SUSPICIOUS_EMBEDDED_CONTENT
         ]
+        self._injection_patterns = [
+            re.compile(p, re.IGNORECASE | re.MULTILINE)
+            for p in PROMPT_INJECTION_PATTERNS
+        ]
         # O caminho Rust não recebe padrões customizados: com eles, o
         # sanitizador usa o caminho Python, que os conhece (ARQ-12).
         self._has_custom_patterns = bool(custom_patterns)
@@ -260,7 +275,10 @@ class TelemetrySanitizer:
             messages = [log.message for log in logs]
             assert _rust is not None
             taint_strs = _rust.detect_taint_batch(messages)
-            taint_cache = {i: TaintLevel(t) for i, t in enumerate(taint_strs)}
+            taint_cache = {
+                i: self._with_injection_check(messages[i], TaintLevel(t))
+                for i, t in enumerate(taint_strs)
+            }
         else:
             taint_cache = {}
 
@@ -600,7 +618,12 @@ class TelemetrySanitizer:
 
         if self._use_rust():
             assert _rust is not None
-            return TaintLevel(_rust.detect_taint_single(text))
+            return self._with_injection_check(
+                text, TaintLevel(_rust.detect_taint_single(text))
+            )
+
+        if self._is_prompt_injection(text):
+            return TaintLevel.ADVERSARIAL
 
         # Fallback Python
         for pattern in self._adversarial_patterns:
@@ -619,6 +642,15 @@ class TelemetrySanitizer:
                     return TaintLevel.TAINTED
 
         return TaintLevel.CLEAN
+
+    def _is_prompt_injection(self, text: str) -> bool:
+        return any(p.search(text) for p in self._injection_patterns)
+
+    def _with_injection_check(self, text: str, taint: TaintLevel) -> TaintLevel:
+        """Taint do Rust + padrões de injeção que só o Python conhece."""
+        if taint != TaintLevel.ADVERSARIAL and self._is_prompt_injection(text):
+            return TaintLevel.ADVERSARIAL
+        return taint
 
     def _neutralize_adversarial(self, message: str) -> str:
         """
@@ -640,6 +672,12 @@ class TelemetrySanitizer:
                 # trecho que casou com a denylist e saía intacto.
                 payload_label = self._abstract_value(match.group(), "payload")
                 return f"[sanitized error event] {payload_label}"
+
+        for pattern in self._injection_patterns:
+            match = pattern.search(message)
+            if match:
+                label = self._abstract_value(match.group(), "injection")
+                return f"[sanitized error event] {label}"
 
         # Fallback: abstrai a mensagem inteira
         return f"[sanitized] {self._abstract_value(message, 'message')}"
