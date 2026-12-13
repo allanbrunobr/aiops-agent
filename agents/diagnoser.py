@@ -32,6 +32,7 @@ from application.ports.reporter import (
 )
 from config.loader import LLMConfig as _LLMConfig
 from core.llm_json import extract_json_object
+from core.untrusted import with_untrusted_rule, wrap_untrusted
 
 # Modelo padrão lido do AppConfig.llm.model_name — evita string hardcoded no agente.
 _DEFAULT_MODEL: str = _LLMConfig().model_name
@@ -276,13 +277,16 @@ class DiagnosisAgent:
         )
 
         # Prepara contexto inicial com dados pré-processados
-        initial_context = report.to_text()
+        # AIOPS-101: telemetria e precedentes vão delimitados como dado.
+        initial_context = wrap_untrusted(report.to_text(), "incident_report")
 
         # Fase 1 READ: enriquece contexto com incidentes similares da memória
         if self.similar_incidents:
             precedents = self._format_precedents(self.similar_incidents)
             if precedents:
-                initial_context += f"\n\nSIMILAR PAST INCIDENTS:\n{precedents}"
+                initial_context += "\n\nSIMILAR PAST INCIDENTS:\n" + wrap_untrusted(
+                    precedents, "memory_precedents"
+                )
 
         # Cria as tools simuladas
         tools = self._build_tools(report, retriever)
@@ -378,7 +382,9 @@ class DiagnosisAgent:
                         {
                             "type": "tool_result",
                             "tool_use_id": tc.id,
-                            "content": result,
+                            "content": wrap_untrusted(
+                                result, f"tool_result:{tool_name}"
+                            ),
                         }
                     )
 
@@ -415,7 +421,9 @@ class DiagnosisAgent:
     def _call_llm(self, messages: list, tools: list) -> Any:
         """Chama Claude com tools, usando prompt da skill se disponível."""
         client = self._get_client()
-        prompt = self.skill.system_prompt if self.skill else SYSTEM_PROMPT
+        prompt = with_untrusted_rule(
+            self.skill.system_prompt if self.skill else SYSTEM_PROMPT
+        )
         return client.create_message(
             model=self.model,
             max_tokens=2048,
@@ -672,11 +680,14 @@ class DiagnosisAgent:
             response = client.create_message(
                 model=self.model,
                 max_tokens=512,
+                system=with_untrusted_rule(None),
                 messages=[
                     {
                         "role": "user",
                         "content": REFLECT_PROMPT.format(
-                            diagnosis=json.dumps(diagnosis, default=str)[:500],
+                            diagnosis=wrap_untrusted(
+                                json.dumps(diagnosis, default=str)[:500], "diagnosis"
+                            ),
                             tnr_result=tnr_result,
                             tools_used=tools_used,
                             iterations=self.iteration_count,

@@ -24,6 +24,7 @@ from application.ports.incident_memory import IncidentMemory
 from application.ports.llm_client import LLMClient
 from application.ports.reporter import NullReporter, Reporter
 from core.llm_json import LLMBudgetExceeded, LLMJsonError, extract_json_object
+from core.untrusted import with_untrusted_rule, wrap_untrusted
 from safety.tnr import TNRSafetyGuard
 
 logger = logging.getLogger(__name__)
@@ -463,6 +464,8 @@ class AgentOrchestrator:
                 self._llm_budget_exhausted = True
                 raise LLMCallBudgetExhausted(f"max_llm_calls={limit} reached")
             self._llm_calls += 1
+        # AIOPS-101: toda chamada leva a regra de dado não confiável no system.
+        kwargs["system"] = with_untrusted_rule(kwargs.get("system"))
         return cast(LLMClient, self.client).create_message(**kwargs)
 
     def _generate_plan(self, report, skill, similar) -> InvestigationPlan:
@@ -484,14 +487,20 @@ class AgentOrchestrator:
                     {
                         "role": "user",
                         "content": PLAN_PROMPT.format(
-                            incident_summary=report.to_compact_text()[:1500],
+                            incident_summary=wrap_untrusted(
+                                report.to_compact_text()[:1500], "incident_summary"
+                            ),
                             available_tools=self._list_tools(),
                             skill_name=skill.name,
                             utility_score=skill.utility_score,
                             total_uses=skill.total_uses,
                             skill_prompt_summary=skill.system_prompt[:300],
-                            similar_incidents=similar_text,
-                            recent_reflections=skill.last_reflection or "(nenhuma)",
+                            similar_incidents=wrap_untrusted(
+                                similar_text, "memory_precedents"
+                            ),
+                            recent_reflections=wrap_untrusted(
+                                skill.last_reflection or "(nenhuma)", "reflections"
+                            ),
                         ),
                     }
                 ],
@@ -580,11 +589,15 @@ class AgentOrchestrator:
                     {
                         "role": "user",
                         "content": STEP_REFLECT_PROMPT.format(
-                            hypothesis=plan.hypothesis,
-                            step_goal=step.goal,
+                            hypothesis=wrap_untrusted(plan.hypothesis, "hypothesis"),
+                            step_goal=wrap_untrusted(step.goal, "step_goal"),
                             step_tool=step.tool,
-                            step_result=(step.result or "")[:800],
-                            expected_signal=step.expected_signal,
+                            step_result=wrap_untrusted(
+                                (step.result or "")[:800], f"tool_result:{step.tool}"
+                            ),
+                            expected_signal=wrap_untrusted(
+                                step.expected_signal, "expected_signal"
+                            ),
                             remaining_steps=remaining,
                         ),
                     }
@@ -618,10 +631,19 @@ class AgentOrchestrator:
                     {
                         "role": "user",
                         "content": REPLAN_PROMPT.format(
-                            original_hypothesis=old_plan.hypothesis,
-                            executed_steps="\n".join(executed),
-                            failure_reason=reflection.get("reason", "unknown"),
-                            incident_summary=report.to_compact_text()[:1000],
+                            original_hypothesis=wrap_untrusted(
+                                old_plan.hypothesis, "hypothesis"
+                            ),
+                            executed_steps=wrap_untrusted(
+                                "\n".join(executed), "executed_steps"
+                            ),
+                            failure_reason=wrap_untrusted(
+                                str(reflection.get("reason", "unknown")),
+                                "failure_reason",
+                            ),
+                            incident_summary=wrap_untrusted(
+                                report.to_compact_text()[:1000], "incident_summary"
+                            ),
                             skill_guidance=skill.system_prompt[:300],
                         ),
                     }
@@ -671,9 +693,14 @@ class AgentOrchestrator:
                 {
                     "role": "user",
                     "content": SYNTHESIZE_PROMPT.format(
-                        hypothesis=plan.hypothesis,
-                        evidence="\n".join(evidence) or "(no evidence collected)",
-                        incident_summary=report.to_compact_text()[:500],
+                        hypothesis=wrap_untrusted(plan.hypothesis, "hypothesis"),
+                        evidence=wrap_untrusted(
+                            "\n".join(evidence) or "(no evidence collected)",
+                            "evidence",
+                        ),
+                        incident_summary=wrap_untrusted(
+                            report.to_compact_text()[:500], "incident_summary"
+                        ),
                     ),
                 }
             ],
@@ -710,11 +737,13 @@ class AgentOrchestrator:
                     {
                         "role": "user",
                         "content": FINAL_REFLECT_PROMPT.format(
-                            diagnosis=json.dumps(diagnosis, default=str)[:500],
+                            diagnosis=wrap_untrusted(
+                                json.dumps(diagnosis, default=str)[:500], "diagnosis"
+                            ),
                             tnr_result=tnr_result,
                             tools_used=tools_used,
                             plan_steps=len(plan.steps),
-                            hypothesis=plan.hypothesis,
+                            hypothesis=wrap_untrusted(plan.hypothesis, "hypothesis"),
                         ),
                     }
                 ],
