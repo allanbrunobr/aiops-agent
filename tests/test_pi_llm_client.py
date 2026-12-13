@@ -133,12 +133,14 @@ def test_command_pins_provider_model_and_disables_everything():
 def test_env_drops_anthropic_api_key_without_touching_os_environ(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "fake-not-a-key")
     monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "fake-not-a-token")
+    monkeypatch.setenv("PI_CLAUDE_CODE_ALLOW_USAGE_CREDITS", "1")
     monkeypatch.setenv("KEEP_ME", "1")
     runner = FakeRunner(_jsonl(_assistant_end()))
     _call(_client(runner))
     env = runner.calls[0]["env"]
     assert "ANTHROPIC_API_KEY" not in env
     assert "ANTHROPIC_AUTH_TOKEN" not in env
+    assert "PI_CLAUDE_CODE_ALLOW_USAGE_CREDITS" not in env
     assert env["KEEP_ME"] == "1"
     import os
 
@@ -198,9 +200,10 @@ def test_only_single_user_text_message(messages):
     assert runner.calls == []
 
 
-def test_model_mismatch_with_constructor_pin_is_refused():
+def test_model_mismatch_with_constructor_pin_is_hard_stop():
+    # ValueError seria engolido pelo orchestrator (fallback heurístico mudo).
     runner = FakeRunner(_jsonl(_assistant_end()))
-    with pytest.raises(ValueError):
+    with pytest.raises(PiHardStop):
         _call(_client(runner, model=MODEL), model="claude-opus-5-5")
     assert runner.calls == []
 
@@ -305,6 +308,15 @@ def test_timeout_raises_call_error():
     runner = FakeRunner(exc=subprocess.TimeoutExpired(["pi"], 1))
     with pytest.raises(PiCallError):
         _call(_client(runner))
+
+
+def test_call_errors_are_recorded_for_invalidating_the_run():
+    runner = FakeRunner(_jsonl(_assistant_end()), returncode=2, stderr="boom")
+    client = _client(runner)
+    with pytest.raises(PiCallError):
+        _call(client)
+    assert len(client.errors) == 1
+    assert "exited 2" in client.errors[0]
 
 
 def test_call_error_is_not_a_hard_stop():
