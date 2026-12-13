@@ -485,3 +485,20 @@ def test_hard_stop_latches_and_blocks_next_calls():
         _call(client)
     assert len(runner.calls) == 1
     assert client.hard_stop_reason
+
+
+# --- AIOPS-114 smoke: saída bruta da última chamada, para auditoria -----------
+
+
+def test_last_raw_keeps_stdout_and_stderr_of_last_call():
+    out = _jsonl(_assistant_end("ok"))
+    client = _client(FakeRunner(out, stderr="note"))
+    _call(client)
+    assert client.last_raw == {"stdout": out, "stderr": "note", "returncode": 0}
+
+
+def test_last_raw_is_kept_even_on_hard_stop():
+    client = _client(FakeRunner(_jsonl(_assistant_end(provider="anthropic"))))
+    with pytest.raises(PiHardStop):
+        _call(client)
+    assert '"anthropic"' in client.last_raw["stdout"]
