@@ -538,3 +538,53 @@ def test_result_summaries_stay_trackable(rel):
         ["git", "check-ignore", "-q", rel], cwd=ROOT, capture_output=True
     )
     assert proc.returncode == 1, f"{rel} should not be git-ignored"
+
+
+# --- P2 (d): código de saída por is_global_stop; GlobalBudget dentro do try ---
+
+
+def _smoke_env(monkeypatch, tmp_path, pi_factory):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setattr(replay, "_pi_client", pi_factory)
+    monkeypatch.setattr(replay, "RESULTS", tmp_path)
+    monkeypatch.setattr(replay, "LEDGER", tmp_path / "ledger.jsonl")
+
+
+class _NoCallPi:
+    def __init__(self):
+        self.records: list = []
+        self.last_raw = None
+
+    def create_message(self, **kw):
+        raise AssertionError("must not be called")
+
+
+def test_smoke_refused_ledger_exits_2_and_does_not_call(tmp_path, monkeypatch):
+    _smoke_env(monkeypatch, tmp_path, _NoCallPi)
+    (tmp_path / "ledger.jsonl").write_text('{"stop": "x"}\n')
+    assert replay.main(["smoke", "--scenario", "113-r2"]) == 2
+    shown = json.loads((tmp_path / "smoke.json").read_text())
+    assert "LedgerRefused" in shown["error"]
+
+
+def test_smoke_exit_code_uses_is_global_stop_not_the_name(tmp_path, monkeypatch):
+    class Weird(PiHardStop):
+        pass
+
+    Weird.__name__ = "Something"
+
+    class StopPi(_NoCallPi):
+        def create_message(self, **kw):
+            raise Weird("x")
+
+    _smoke_env(monkeypatch, tmp_path, StopPi)
+    assert replay.main(["smoke", "--scenario", "113-r2"]) == 2
+
+
+def test_smoke_common_error_exits_1(tmp_path, monkeypatch):
+    class HardName(_NoCallPi):
+        def create_message(self, **kw):
+            raise RuntimeError("HardStop Budget Ledger words in message")
+
+    _smoke_env(monkeypatch, tmp_path, HardName)
+    assert replay.main(["smoke", "--scenario", "113-r2"]) == 1
