@@ -34,6 +34,8 @@ log = structlog.get_logger()
 DEFAULT_LOKI_URL = "http://127.0.0.1:3108"
 DEFAULT_WINDOW_S = 900
 DEFAULT_LIMIT = 2000
+# AIOPS-101: teto por linha (a linha é texto livre de quem gera o log).
+MAX_LINE_CHARS = 2048
 
 
 class LokiFetchError(RuntimeError):
@@ -94,18 +96,31 @@ def _resolve_base_url(base_url: str | None) -> str:
     return raw.rstrip("/")
 
 
+def _cap(text: str) -> str:
+    if len(text) <= MAX_LINE_CHARS:
+        return text
+    return text[:MAX_LINE_CHARS] + " [truncated]"
+
+
 def _parse_line(ts_ns: str, line: str, stream: dict) -> LogEntry:
     ts = datetime.fromtimestamp(int(ts_ns) / 1e9, tz=timezone.utc).replace(tzinfo=None)
     level = (stream.get("level") or "").upper()
-    service = stream.get("service") or "unknown"
+    # AIOPS-101 A5(a): o label do stream (coletor/seletor) vence o "service" do
+    # corpo da linha, que é texto livre e escolheria o alvo do kubectl.
+    stream_service = stream.get("service")
+    service = stream_service or "unknown"
     message = line
     obj = _json_object(line)
     if obj is not None:
         level = str(obj.get("level") or level).upper()
-        service = str(obj.get("service") or service)
+        if not stream_service:
+            service = str(obj.get("service") or service)
         message = str(obj.get("msg") or obj.get("message") or line)
     return LogEntry(
-        timestamp=ts, level=level or "INFO", service=service, message=message
+        timestamp=ts,
+        level=_cap(level or "INFO")[:16],
+        service=_cap(service)[:253],
+        message=_cap(message),
     )
 
 
