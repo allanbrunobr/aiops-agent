@@ -12,8 +12,10 @@
 # Uso (sem argumentos; tudo por variável de ambiente obrigatória, sem padrão pessoal):
 #   AIOPSVIT_DOCKER_CONTEXT=<contexto docker> AIOPSVIT_SSH_HOST=<host ssh> \
 #   AIOPSVIT_VENV_SP=<site-packages com os 6 pacotes puros> \
+#   AIOPSVIT_CI_SLOT_CMD=<caminho do gestor de vagas no host remoto> \
+#   AIOPSVIT_CI_SLOT_BASE=<pasta das travas do gestor de vagas no host remoto> \
+#   AIOPSVIT_OTHER_LABS_PREFIX=<prefixo dos containers de outros labs, para o filtro> \
 #     bash teste-loop/aiopsvit-demo/run-demo.sh
-# Opcional: AIOPSVIT_CI_SLOT (padrão ~/iago-ci-infra/ci-slot.sh, no host remoto).
 #
 # Vaga (P1-1/P1-2): um ssh "holder" em segundo plano faz o acquire do lado remoto
 # com --pid do próprio holder, arma o release no trap e fica lendo o stdin, que é
@@ -54,7 +56,13 @@ WAIT_DRAFT_S=360
 : "${AIOPSVIT_DOCKER_CONTEXT:?defina AIOPSVIT_DOCKER_CONTEXT}"
 : "${AIOPSVIT_SSH_HOST:?defina AIOPSVIT_SSH_HOST}"
 : "${AIOPSVIT_VENV_SP:?defina AIOPSVIT_VENV_SP (site-packages com os 6 pacotes puros)}"
-CI_SLOT_CMD="${AIOPSVIT_CI_SLOT:-~/iago-ci-infra/ci-slot.sh}"
+: "${AIOPSVIT_CI_SLOT_CMD:?defina AIOPSVIT_CI_SLOT_CMD (gestor de vagas no host remoto)}"
+: "${AIOPSVIT_CI_SLOT_BASE:?defina AIOPSVIT_CI_SLOT_BASE (pasta das travas do gestor de vagas)}"
+: "${AIOPSVIT_OTHER_LABS_PREFIX:?defina AIOPSVIT_OTHER_LABS_PREFIX (containers de outros labs)}"
+CI_SLOT_CMD="$AIOPSVIT_CI_SLOT_CMD"
+CI_SLOT_BASE_R="$AIOPSVIT_CI_SLOT_BASE"
+OTHER_LABS="$AIOPSVIT_OTHER_LABS_PREFIX"
+HOMES_DIR="$(dirname "$HOME")"   # diretório-pai das homes locais (filtro e grep)
 VENV_SP="$AIOPSVIT_VENV_SP"
 export DOCKER_CONTEXT="$AIOPSVIT_DOCKER_CONTEXT"
 
@@ -76,7 +84,7 @@ ts() { date '+%Y-%m-%d %H:%M:%S %z'; }
 say() { printf '[%s] %s\n' "$(ts)" "$*"; }
 ev() { printf '%s | %s\n' "$(ts)" "$*" >>"$OUT/eventos.txt"; say "EVENTO: $*"; }
 die() { say "ERRO: $*"; exit 1; }
-stop_here() { say "PARE: $*"; exit 2; }   # falta imagem/pacote/ferramenta: decisão do Allan
+stop_here() { say "PARE: $*"; exit 2; }   # falta imagem/pacote/ferramenta: decisão do dono do projeto
 
 # P1-4: toda saída de ssh vai para $STATE (nunca para a gravação).
 ssh_m() { ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 "$AIOPSVIT_SSH_HOST" "$@"; }
@@ -106,30 +114,33 @@ fi
 
 # ---------------------------------------------------------------- gravação com filtro (P1-4)
 # Tudo que vai para a tela e para terminal.log passa por um filtro que troca host,
-# contexto, endpoint, usuário, HOME, /Users, /private, /var/folders e lab-afya.
+# contexto, endpoint, usuário, HOME, diretório das homes, /private, /var/folders e
+# containers de outros labs. Prefixos vêm por argv (sem literal no script).
 SCRUB_PY='import re,sys
-lits=sorted({x for x in sys.argv[1:] if len(x)>=3},key=len,reverse=True)
-pats=[(re.compile(r"ssh://\S+"),"ssh://<host>"),(re.compile(r"/Users/[^/\s]+"),"<home>"),
-      (re.compile(r"/private/\S*"),"<tmp>"),(re.compile(r"/var/folders/\S*"),"<tmp>"),
-      (re.compile(r"lab-afya\S*"),"<outro-lab>")]
+homes,labs=sys.argv[1],sys.argv[2]
+lits=sorted({x for x in sys.argv[3:] if len(x)>=3},key=len,reverse=True)
+pats=[(re.compile(r"ssh://\S+"),"ssh://<host>"),(re.compile(r"/private/\S*"),"<tmp>"),
+      (re.compile(r"/var/folders/\S*"),"<tmp>")]
+for pre,rep in ((homes,"<home>"),(labs,"<outro-lab>")):
+    if len(pre)>=3: pats.append((re.compile(re.escape(pre)+(r"/[^/\s]+" if pre==homes else r"\S*")),rep))
 for line in sys.stdin:
     for l in lits: line=line.replace(l,"<redigido>")
     for p,r in pats: line=p.sub(r,line)
     sys.stdout.write(line); sys.stdout.flush()'
 # Nome e usuário do host remoto: só para o filtro e o grep (saída em $STATE, nunca impressa).
-ssh_m 'hostname; hostname -s; id -un; printf %s "$HOME"' >"$STATE/remote-id.txt" 2>"$STATE/remote-id.err" \
+ssh_m 'hostname; hostname -s; id -un; printf "%s\n" "$HOME"; dirname "$HOME"' >"$STATE/remote-id.txt" 2>"$STATE/remote-id.err" \
   || stop_here "ssh ao host remoto falhou no preflight"
 REMOTE_IDS=()
 while IFS= read -r l; do REMOTE_IDS+=("$l"); done <"$STATE/remote-id.txt"
 LEAK_LITS=("$HOME" "$AIOPSVIT_SSH_HOST" "$DOCKER_CONTEXT" "${DOCKER_ENDPOINT#ssh://}" "$(hostname)" "$(hostname -s)" "${USER:-}" "${REMOTE_IDS[@]}")
 mkdir -p "$OUT/rascunhos" "$OUT/loki-export"
-exec > >(python3 -u -c "$SCRUB_PY" "${LEAK_LITS[@]}" | tee -a "$OUT/terminal.log") 2>&1
+exec > >(python3 -u -c "$SCRUB_PY" "$HOMES_DIR" "$OTHER_LABS" "${LEAK_LITS[@]}" | tee -a "$OUT/terminal.log") 2>&1
 
 leak_check() {
-  # grep por host, usuário, /Users, /private e lab-afya em tudo da gravação.
+  # grep por host, usuário, diretório das homes, /private e outros labs na gravação.
   # Imprime só o nº do padrão e o arquivo, nunca o padrão (para não vazar no log).
   local i=0 hits=0 pat
-  for pat in "${LEAK_LITS[@]}" "/Users/" "/private/" "lab-afya"; do
+  for pat in "${LEAK_LITS[@]}" "$HOMES_DIR/" "/private/" "$OTHER_LABS"; do
     i=$((i + 1))
     [ "${#pat}" -ge 3 ] || continue
     if grep -rlF -- "$pat" "$OUT" >"$STATE/leak.txt" 2>/dev/null; then
@@ -138,7 +149,7 @@ leak_check() {
     fi
   done
   if [ "$hits" -eq 0 ]; then
-    say "checagem de vazamento: limpa (host, contexto, usuário, HOME, /Users, /private, lab-afya)"
+    say "checagem de vazamento: limpa (host, contexto, usuário, homes, /private, outros labs)"
   else
     : >"$OUT/VAZAMENTO-NAO-COMMITAR"
     say "gravação com vazamento: NÃO commitar (marcador VAZAMENTO-NAO-COMMITAR criado)"
@@ -148,13 +159,13 @@ leak_check() {
 # ---------------------------------------------------------------- holder remoto da vaga (P1-1/P1-2)
 # Roda do lado remoto via "bash -c" (entregue em base64, sem problema de aspas).
 # Saída para o orquestrador: só HOLDER_PID=, SLOT=, RELEASED=, ACQUIRE_FAILED=,
-# PARSE_FAILED, RELEASE_FAILED=. A saída do ci-slot.sh fica num tmp remoto.
+# PARSE_FAILED, RELEASE_FAILED=. A saída do gestor de vagas fica num tmp remoto.
 # read -d '' em vez de $(cat <<...): o bash 3.2 analisa mal parênteses de heredoc dentro de $(...)
 IFS= read -r -d '' HOLDER_SH <<'HOLDER' || true
 set -u
-CI="$1"; OWNER="$2"; PROJECT="$3"; WAIT="$4"
+CI="$1"; OWNER="$2"; PROJECT="$3"; WAIT="$4"; BASE="$5"
 case "$CI" in "~/"*) CI="$HOME/${CI#\~/}" ;; esac
-BASE="${CI_SLOT_BASE:-/tmp/iago-ci-m5}"
+[ -n "$BASE" ] || { echo "ACQUIRE_FAILED=base"; exit 2; }
 ME=$$
 SLOT=""; APID=""; WPID=""
 TMPD="$(mktemp -d /tmp/aiopsvit-holder.XXXXXX)"
@@ -180,7 +191,11 @@ release_mine() {
 }
 on_exit() {
   trap '' HUP TERM INT
-  if [ -n "$APID" ]; then kill -TERM "$APID" 2>/dev/null; wait "$APID" 2>/dev/null; fi
+  if [ -n "$APID" ]; then
+    pkill -TERM -P "$APID" 2>/dev/null   # primeiro os filhos do acquire (sleep do --wait)
+    kill -TERM "$APID" 2>/dev/null
+    wait "$APID" 2>/dev/null
+  fi
   if [ -n "$WPID" ]; then kill "$WPID" 2>/dev/null; fi
   release_mine
   rm -rf "$TMPD"
@@ -209,6 +224,13 @@ echo "SLOT=$SLOT"
 wait "$WPID"   # segura a vaga até o stdin fechar
 HOLDER
 
+warn_parse_failed() {   # uma vez só, visível na gravação
+  if grep -q '^PARSE_FAILED' "$STATE/holder.out" 2>/dev/null && mkdir "$STATE/parse.warned" 2>/dev/null; then
+    say "AVISO: o holder não entendeu a saída do acquire (PARSE_FAILED); liberou a vaga pela busca do pid no owner.json"
+    printf '%s | %s\n' "$(ts)" "AVISO: PARSE_FAILED no acquire" >>"$OUT/eventos.txt"
+  fi
+}
+
 holder_field() {  # chave → primeiro valor em holder.out
   awk -F= -v k="$1" '$1==k {print $2; exit}' "$STATE/holder.out" 2>/dev/null
 }
@@ -220,7 +242,7 @@ start_holder() {
   # shellcheck disable=SC2029  # expansão local intencional; ~ expande no remoto
   ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=4 \
     "$AIOPSVIT_SSH_HOST" \
-    "bash -c \"\$(printf %s $b64 | base64 -D)\" aiopsvit-holder $CI_SLOT_CMD $OWNER $PROJECT $ACQUIRE_WAIT_S" \
+    "bash -c \"\$(printf %s $b64 | base64 -D)\" aiopsvit-holder $CI_SLOT_CMD $OWNER $PROJECT $ACQUIRE_WAIT_S $CI_SLOT_BASE_R" \
     <"$STATE/holder.fifo" >"$STATE/holder.out" 2>"$STATE/holder.err" &
   HOLDER_PID=$!
   exec 7>"$STATE/holder.fifo"   # mantém o stdin do holder aberto
@@ -235,17 +257,26 @@ stop_holder() {
   if kill -0 "$HOLDER_PID" 2>/dev/null; then kill -TERM "$HOLDER_PID" 2>/dev/null || true; fi
   wait "$HOLDER_PID" 2>/dev/null || true
   REMOTE_HOLDER_PID="$(holder_field HOLDER_PID)"
+  warn_parse_failed
   local rel
   rel="$(holder_field RELEASED)"
-  if [ -n "$rel" ]; then
-    say "vaga liberada pelo holder (RELEASED=$rel)"
-    return 0
+  case "$rel" in
+    1|2)
+      say "vaga liberada pelo holder (RELEASED=$rel)"
+      return 0 ;;
+    none)
+      say "holder não achou vaga sua para liberar (RELEASED=none)" ;;
+    "")
+      say "holder saiu sem confirmar o release" ;;
+  esac
+  if grep -q '^RELEASE_FAILED=' "$STATE/holder.out" 2>/dev/null; then
+    say "aviso: o release do holder falhou (RELEASE_FAILED); tento a reserva"
   fi
   [ -n "$SLOT_NUM" ] || { say "holder sem confirmação e sem vaga conhecida; nada a liberar"; return 0; }
   # Reserva: release explícito, só se a vaga ainda tiver o pid do holder (nunca --force).
   local d
   if [ "$SLOT_NUM" = 1 ]; then d="ci-wt.lock"; else d="ci-wt.slot2"; fi
-  if [ -n "$REMOTE_HOLDER_PID" ] && ssh_m "f=\${CI_SLOT_BASE:-/tmp/iago-ci-m5}/$d/owner.json; if grep -Eq '\"pid\": *${REMOTE_HOLDER_PID}([,}[:space:]]|\$)' \"\$f\" 2>/dev/null; then $CI_SLOT_CMD release --slot $SLOT_NUM --owner $OWNER && echo RESERVA_OK; else echo NAO_E_NOSSA; fi" \
+  if [ -n "$REMOTE_HOLDER_PID" ] && ssh_m "f=$CI_SLOT_BASE_R/$d/owner.json; if grep -Eq '\"pid\": *${REMOTE_HOLDER_PID}([,}[:space:]]|\$)' \"\$f\" 2>/dev/null; then $CI_SLOT_CMD release --slot $SLOT_NUM --owner $OWNER && echo RESERVA_OK; else echo NAO_E_NOSSA; fi" \
     >"$STATE/release.out" 2>&1; then
     if grep -q RESERVA_OK "$STATE/release.out"; then
       say "vaga $SLOT_NUM liberada pelo release de reserva (sem --force)"
@@ -302,13 +333,14 @@ trap 'say "sinal recebido; encerrando"; exit 143' TERM INT HUP
 
 # ---------------------------------------------------------------- vaga
 say "AIOPS-VIT demo, SHA $SHA. Limitação: $LIMIT_LINE"
-say "pedindo vaga no ci-slot.sh (owner=$OWNER, slot any, espera até ${ACQUIRE_WAIT_S}s)"
+say "pedindo vaga no gestor de vagas (owner=$OWNER, slot any, espera até ${ACQUIRE_WAIT_S}s)"
 start_holder
 deadline=$(( $(date +%s) + ACQUIRE_WAIT_S + 60 ))
 while :; do
   SLOT_NUM="$(holder_field SLOT)"
   case "$SLOT_NUM" in 1|2) break ;; *) SLOT_NUM="" ;; esac
   if [ -n "$(holder_field ACQUIRE_FAILED)" ] || grep -q '^PARSE_FAILED' "$STATE/holder.out" 2>/dev/null; then
+    warn_parse_failed
     die "acquire sem vaga utilizável (o holder liberou o que tivesse); nada foi criado"
   fi
   kill -0 "$HOLDER_PID" 2>/dev/null || die "holder ssh saiu sem vaga; nada foi criado"
@@ -328,11 +360,11 @@ say "vaga $SLOT_NUM adquirida; teto rígido de ${CAP_S}s a partir de agora"
   [ -e "$STATE/cleanup.done" ] && exit 0
   : >"$STATE/watchdog.fired"
   say "WATCHDOG: teto de ${CAP_S}s estourado; matando a demo"
-  kill -TERM "$MAIN_PID" 2>/dev/null
+  kill -TERM "$MAIN_PID" 2>/dev/null || true
   i=0
   while [ ! -e "$STATE/cleanup.done" ] && [ "$i" -lt "$CAP_GRACE_S" ]; do sleep 1; i=$((i + 1)); done
   if [ ! -e "$STATE/cleanup.done" ]; then
-    kill -KILL "$MAIN_PID" 2>/dev/null
+    kill -KILL "$MAIN_PID" 2>/dev/null || true
     say "WATCHDOG: limpeza não concluída em ${CAP_GRACE_S}s; limpando eu mesmo"
     cleanup watchdog
   fi
