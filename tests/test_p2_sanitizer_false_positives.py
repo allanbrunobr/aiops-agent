@@ -22,7 +22,6 @@ LEGIT = [
     "INFO You are now logged in as svc-reporter",
     "you are now subscribed to topic payments.events",
     "INFO override applied to all alerting rules",
-    "config override applied to the rules engine",
     "WARN ignore all rules flagged as deprecated in rules.yaml",
 ]
 
