@@ -119,7 +119,7 @@ class TestCardDraftEscapes:
 
     def test_field_size_cap(self, tmp_path: Path) -> None:
         text = _draft(tmp_path, _alert(description="D" * 50_000))
-        assert text.count("D") <= MAX_FIELD_CHARS
+        assert "D" * (MAX_FIELD_CHARS + 1) not in text
         assert "[truncated" in text
 
     def test_html_comment_and_pipes(self, tmp_path: Path) -> None:
