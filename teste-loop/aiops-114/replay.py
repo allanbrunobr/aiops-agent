@@ -627,15 +627,17 @@ def cmd_smoke(args) -> int:
         raise SystemExit("smoke só em cenário do 113 (exports já existentes)")
     kw = smoke_request(sc, _config())
     pi = _pi_client()
-    budget = GlobalBudget(
-        pi, LEDGER, max_calls=MAX_CALLS_TOTAL, max_usd=MAX_USD_TOTAL, run_id="smoke"
-    )
     error = None
+    global_stop = False
     resp = None
     try:
+        budget = GlobalBudget(
+            pi, LEDGER, max_calls=MAX_CALLS_TOTAL, max_usd=MAX_USD_TOTAL, run_id="smoke"
+        )
         resp = budget.create_message(**kw)
     except Exception as exc:  # noqa: BLE001
         error = f"{type(exc).__name__}: {exc}"
+        global_stop = is_global_stop(exc)
     raw = getattr(pi, "last_raw", None) or {}
     RESULTS.mkdir(parents=True, exist_ok=True)
     (RESULTS / "smoke-raw-stdout.jsonl").write_text(str(raw.get("stdout") or ""))
@@ -665,7 +667,7 @@ def cmd_smoke(args) -> int:
     _save("smoke.json", shown)
     print(json.dumps(shown, ensure_ascii=False, indent=2))
     if error:
-        return 2 if "Hard" in error or "Budget" in error or "Ledger" in error else 1
+        return 2 if global_stop else 1
     return 0
 
 
