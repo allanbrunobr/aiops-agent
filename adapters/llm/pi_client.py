@@ -32,6 +32,7 @@ cliente fica travado e não chama mais o pi.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import subprocess
 import tempfile
@@ -41,6 +42,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from core.llm_json import LLMBudgetExceeded
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_PROVIDER = "claude-code"
 DEFAULT_TIMEOUT_SECONDS = 180.0
@@ -138,8 +141,10 @@ def _unsafe_arg(text: str) -> str | None:
         try:
             if os.path.exists(os.path.expanduser(candidate)):
                 return "names an existing path"
-        except (OSError, ValueError):
-            pass
+        except (OSError, ValueError) as exc:
+            # Não dá para checar como caminho (ex.: byte nulo): não é caminho
+            # existente; segue como texto, como antes.
+            logger.debug("pi_client.path_check_skipped: %s", type(exc).__name__)
     return None
 
 
