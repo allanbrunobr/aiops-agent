@@ -16,10 +16,10 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-from core.untrusted import UNTRUSTED_DATA_RULE
 
 from agents.diagnoser import DiagnosisAgent
 from agents.orchestrator import AgentOrchestrator
+from core.untrusted import UNTRUSTED_DATA_RULE
 from data.models import LogEntry
 from pipeline.aggregator import Aggregator
 

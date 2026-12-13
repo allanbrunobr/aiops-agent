@@ -6,6 +6,7 @@ Unit, sem rede, sem LLM. Payloads fictícios.
 from __future__ import annotations
 
 import pytest
+
 from core.untrusted import (
     MAX_UNTRUSTED_CHARS,
     UNTRUSTED_DATA_RULE,
