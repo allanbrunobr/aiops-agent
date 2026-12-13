@@ -31,6 +31,8 @@ def _assistant_end(
     cost_total=0.0,
     error=None,
     usage=None,
+    from_provider=False,
+    rate_limit=None,
 ):
     msg = {
         "role": "assistant",
@@ -44,9 +46,21 @@ def _assistant_end(
             "cacheRead": 5,
             "cacheWrite": 7,
             "totalTokens": 162,
-            "cost": {"total": cost_total},
+            "cost": {"total": cost_total, "totalFromProvider": from_provider},
         },
         "stopReason": stop,
+        "diagnostics": [
+            {
+                "type": "claude-code.rate-limit",
+                "details": rate_limit
+                if rate_limit is not None
+                else {
+                    "status": "allowed",
+                    "overageStatus": "rejected",
+                    "isUsingOverage": False,
+                },
+            }
+        ],
     }
     if error:
         msg["errorMessage"] = error
@@ -450,10 +464,111 @@ def test_dated_response_model_is_also_hard_stop():
         _call(_client(FakeRunner(_jsonl(end))))
 
 
-def test_real_cost_reported_is_hard_stop():
-    runner = FakeRunner(_jsonl(_assistant_end(cost_total=0.0123)))
-    with pytest.raises(PiHardStop, match="cost"):
-        _call(_client(runner))
+# --- critério de cobrança (coordenador, opção 1) ------------------------------
+# Parada dura só com evidência de cobrança fora do plano, ou SEM evidência.
+# cost.total do pi é estimativa de preço de lista (totalFromProvider=false).
+
+_OK_RL = {"status": "allowed", "overageStatus": "rejected", "isUsingOverage": False}
+
+
+def test_list_price_cost_is_not_a_hard_stop_and_is_reported():
+    resp = _call(_client(FakeRunner(_jsonl(_assistant_end(cost_total=0.0123)))))
+    assert resp.cost_total == 0.0123
+
+
+def test_total_from_provider_true_is_hard_stop():
+    end = _assistant_end(cost_total=0.0123, from_provider=True)
+    with pytest.raises(PiHardStop, match="totalFromProvider"):
+        _call(_client(FakeRunner(_jsonl(end))))
+
+
+def test_is_using_overage_true_is_hard_stop():
+    end = _assistant_end(rate_limit={**_OK_RL, "isUsingOverage": True})
+    with pytest.raises(PiHardStop, match="isUsingOverage"):
+        _call(_client(FakeRunner(_jsonl(end))))
+
+
+@pytest.mark.parametrize("status", ["allowed_warning", "rejected", ""])
+def test_rate_limit_status_not_allowed_is_hard_stop(status):
+    end = _assistant_end(rate_limit={**_OK_RL, "status": status})
+    with pytest.raises(PiHardStop, match="status"):
+        _call(_client(FakeRunner(_jsonl(end))))
+
+
+@pytest.mark.parametrize("ov", ["allowed", "allowed_warning", ""])
+def test_overage_status_not_rejected_is_hard_stop(ov):
+    end = _assistant_end(rate_limit={**_OK_RL, "overageStatus": ov})
+    with pytest.raises(PiHardStop, match="overageStatus"):
+        _call(_client(FakeRunner(_jsonl(end))))
+
+
+def test_missing_rate_limit_event_is_hard_stop():
+    end = _assistant_end()
+    end["message"]["diagnostics"] = [{"type": "claude-code.turn-relay", "details": {}}]
+    with pytest.raises(PiHardStop, match="rate-limit"):
+        _call(_client(FakeRunner(_jsonl(end))))
+
+
+def test_missing_diagnostics_is_hard_stop():
+    end = _assistant_end()
+    del end["message"]["diagnostics"]
+    with pytest.raises(PiHardStop, match="rate-limit"):
+        _call(_client(FakeRunner(_jsonl(end))))
+
+
+@pytest.mark.parametrize("field", ["status", "overageStatus", "isUsingOverage"])
+def test_missing_rate_limit_field_is_hard_stop(field):
+    rl = {k: v for k, v in _OK_RL.items() if k != field}
+    with pytest.raises(PiHardStop, match=field):
+        _call(_client(FakeRunner(_jsonl(_assistant_end(rate_limit=rl)))))
+
+
+def test_is_using_overage_must_be_a_real_false():
+    end = _assistant_end(rate_limit={**_OK_RL, "isUsingOverage": "false"})
+    with pytest.raises(PiHardStop, match="isUsingOverage"):
+        _call(_client(FakeRunner(_jsonl(end))))
+
+
+def test_missing_total_from_provider_is_hard_stop():
+    end = _assistant_end()
+    del end["message"]["usage"]["cost"]["totalFromProvider"]
+    with pytest.raises(PiHardStop, match="totalFromProvider"):
+        _call(_client(FakeRunner(_jsonl(end))))
+
+
+def test_missing_cost_object_is_hard_stop():
+    end = _assistant_end()
+    del end["message"]["usage"]["cost"]
+    with pytest.raises(PiHardStop, match="totalFromProvider"):
+        _call(_client(FakeRunner(_jsonl(end))))
+
+
+def test_two_rate_limit_events_any_bad_is_hard_stop():
+    end = _assistant_end()
+    end["message"]["diagnostics"].append(
+        {
+            "type": "claude-code.rate-limit",
+            "details": {**_OK_RL, "isUsingOverage": True},
+        }
+    )
+    with pytest.raises(PiHardStop, match="isUsingOverage"):
+        _call(_client(FakeRunner(_jsonl(end))))
+
+
+def test_real_smoke_message_end_does_not_stop_and_reports_list_cost():
+    import pathlib
+
+    fixture = pathlib.Path(__file__).parent / "fixtures/aiops114/smoke_message_end.json"
+    end = json.loads(fixture.read_text())
+    client = _client(FakeRunner(_jsonl(end)))
+    resp = _call(client)
+    assert resp.cost_total == pytest.approx(0.017823)
+    assert resp.usage.input_tokens == 901 and resp.usage.output_tokens == 1008
+    rec = client.records[-1]
+    assert rec["cost_total"] == pytest.approx(0.017823)
+    assert rec["cost_from_provider"] is False
+    assert rec["rate_limit"]["overageStatus"] == "rejected"
+    assert client.hard_stop_reason is None
 
 
 def test_billing_error_is_hard_stop_even_on_error_stop():
@@ -501,4 +616,5 @@ def test_last_raw_is_kept_even_on_hard_stop():
     client = _client(FakeRunner(_jsonl(_assistant_end(provider="anthropic"))))
     with pytest.raises(PiHardStop):
         _call(client)
+    assert client.last_raw is not None
     assert '"anthropic"' in client.last_raw["stdout"]

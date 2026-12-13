@@ -447,3 +447,53 @@ def test_smoke_makes_exactly_one_call(tmp_path, monkeypatch):
     assert shown["billing_mentions"] == []
     assert shown["ledger_line"]["run_id"] == "smoke"
     assert (tmp_path / "smoke-raw-stdout.jsonl").exists()
+
+
+# --- critério de cobrança (opção 1): o smoke real soma ao teto ---------------
+
+
+def test_real_smoke_reply_adds_its_list_cost_to_the_budget(tmp_path):
+    from adapters.llm.pi_client import PiLLMClient, PiRunResult
+
+    end = json.loads(
+        (ROOT / "tests/fixtures/aiops114/smoke_message_end.json").read_text()
+    )
+    out = json.dumps({"type": "agent_start"}) + "\n" + json.dumps(end) + "\n"
+
+    def runner(cmd, *, env, cwd, timeout):
+        return PiRunResult(0, out, "")
+
+    pi = PiLLMClient(model=replay.MODEL, runner=runner)
+    b = _budget(tmp_path, pi)
+    b.create_message(
+        model=replay.MODEL,
+        max_tokens=1024,
+        system="S",
+        messages=[{"role": "user", "content": "P"}],
+    )
+    row = json.loads((tmp_path / "ledger.jsonl").read_text().splitlines()[-1])
+    assert row["ok"] is True
+    assert row["cost_total"] == pytest.approx(0.017823)
+    assert row["list_usd"] == pytest.approx(0.017823)
+    assert row["cost_from_provider"] is False
+    assert b.usd == pytest.approx(0.017823)
+    assert "stop" not in row and "hard_stop" not in row
+
+
+def test_list_usd_prefers_pi_cost_total_over_local_table():
+    rec = {
+        "input": 901,
+        "output": 1008,
+        "cache_read": 0,
+        "cache_write": 0,
+        "cost_total": 0.5,
+    }
+    assert replay.list_price_usd(rec) == pytest.approx(0.5)
+    rec0 = {
+        "input": 1_000_000,
+        "output": 0,
+        "cache_read": 0,
+        "cache_write": 0,
+        "cost_total": 0.0,
+    }
+    assert replay.list_price_usd(rec0) == pytest.approx(3.0)
