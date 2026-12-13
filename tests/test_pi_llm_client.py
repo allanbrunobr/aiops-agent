@@ -8,13 +8,13 @@ from __future__ import annotations
 import json
 
 import pytest
+
 from adapters.llm.pi_client import (
     PiCallError,
     PiHardStop,
     PiLLMClient,
     PiRunResult,
 )
-
 from core.llm_json import LLMBudgetExceeded
 
 pytestmark = pytest.mark.unit
@@ -70,7 +70,17 @@ class FakeRunner:
         self.calls: list[dict] = []
 
     def __call__(self, cmd, *, env, cwd, timeout):
-        self.calls.append({"cmd": cmd, "env": env, "cwd": cwd, "timeout": timeout})
+        import os
+
+        self.calls.append(
+            {
+                "cmd": cmd,
+                "env": env,
+                "cwd": cwd,
+                "timeout": timeout,
+                "cwd_was_empty_dir": os.path.isdir(cwd) and os.listdir(cwd) == [],
+            }
+        )
         if self.exc:
             raise self.exc
         return PiRunResult(self.returncode, self.stdout, self.stderr)
@@ -142,9 +152,9 @@ def test_runs_in_empty_cwd_with_timeout(tmp_path):
     assert call["timeout"] == 33.0
     import os
 
-    assert os.path.isdir(call["cwd"])
+    assert call["cwd_was_empty_dir"]
     # o cwd é temporário e é removido depois da chamada
-    assert not os.path.exists(call["cwd"]) or os.listdir(call["cwd"]) == []
+    assert not os.path.exists(call["cwd"])
 
 
 def test_without_system_omits_flag():

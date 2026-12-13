@@ -1,0 +1,299 @@
+"""Adapter ``PiLLMClient`` — porta ``LLMClient`` sobre ``pi -p --mode json`` (AIOPS-114).
+
+Usado só no teste-loop do AIOPS-114 (replay dos exports do Loki na máquina de
+orquestração). Cada ``create_message`` roda um processo ``pi`` efêmero, sem
+sessão, sem tools, sem extensões além das passadas em ``extensions`` (o
+provider de assinatura ``claude-code`` vem de uma extensão) e sem arquivos de
+contexto, num diretório temporário vazio.
+
+Escopo deliberadamente estreito:
+
+- Só aceita UMA mensagem ``user`` de texto (o ``AgentOrchestrator`` só manda
+  isso). ``tools`` não vazio levanta ``NotImplementedError``: o loop ReAct do
+  ``DiagnosisAgent`` (tool use da API) fica fora deste adapter.
+- ``max_tokens`` não tem flag no pi: é registrado em ``records``, não aplicado.
+- Credenciais: o adapter não lê chave nem arquivo de autenticação. O ambiente
+  do filho é ``os.environ`` sem as variáveis ``ANTHROPIC_*`` (sem chave de API,
+  token ou base URL); o pi usa o login que já tem.
+
+Paradas duras (``PiHardStop``, subclasse de ``LLMBudgetExceeded`` para o
+orchestrator re-levantar em vez de cair na heurística): resposta de outro
+provider ou modelo, custo real informado (``usage.cost.total > 0``) ou texto
+de cobrança (``billing``) do provider. Depois da primeira, o cliente fica
+travado e não chama mais o pi.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import tempfile
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from core.llm_json import LLMBudgetExceeded
+
+DEFAULT_PROVIDER = "claude-code"
+DEFAULT_TIMEOUT_SECONDS = 180.0
+_BILLING_MARK = "billing"
+_STOP_MAP = {"stop": "end_turn", "length": "max_tokens", "toolUse": "tool_use"}
+
+
+class PiCallError(RuntimeError):
+    """Falha comum de uma chamada (exit != 0, timeout, erro do provider)."""
+
+
+class PiHardStop(LLMBudgetExceeded):
+    """Parada dura: cobrança fora da assinatura ou provider/modelo inesperado."""
+
+
+@dataclass(frozen=True)
+class PiRunResult:
+    returncode: int
+    stdout: str
+    stderr: str
+
+
+Runner = Callable[..., PiRunResult]
+
+
+def _subprocess_runner(
+    cmd: Sequence[str], *, env: dict[str, str], cwd: str, timeout: float
+) -> PiRunResult:
+    proc = subprocess.run(  # noqa: S603 — argv fixo, sem shell
+        list(cmd),
+        env=env,
+        cwd=cwd,
+        timeout=timeout,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return PiRunResult(proc.returncode, proc.stdout, proc.stderr)
+
+
+@dataclass(frozen=True)
+class TextBlock:
+    text: str
+    type: str = "text"
+
+
+@dataclass(frozen=True)
+class PiUsage:
+    input_tokens: int
+    output_tokens: int
+    cache_read_input_tokens: int = 0
+    cache_creation_input_tokens: int = 0
+
+
+@dataclass(frozen=True)
+class PiMessage:
+    content: list[TextBlock]
+    usage: PiUsage
+    stop_reason: str
+    provider: str
+    model: str
+    cost_total: float
+    raw_usage: dict = field(default_factory=dict)
+
+
+def _int(value: Any) -> int:
+    return value if isinstance(value, int) and not isinstance(value, bool) else 0
+
+
+def _child_env() -> dict[str, str]:
+    return {k: v for k, v in os.environ.items() if not k.startswith("ANTHROPIC_")}
+
+
+class PiLLMClient:
+    """``LLMClient`` que chama o runtime do Pi (ver docstring do módulo)."""
+
+    def __init__(
+        self,
+        *,
+        provider: str = DEFAULT_PROVIDER,
+        model: str | None = None,
+        extensions: Sequence[str] = (),
+        pi_path: str = "pi",
+        timeout_s: float = DEFAULT_TIMEOUT_SECONDS,
+        runner: Runner | None = None,
+    ) -> None:
+        self.provider = provider
+        self.model = model
+        self.extensions = tuple(extensions)
+        self.pi_path = pi_path
+        self.timeout_s = timeout_s
+        self._runner: Runner = runner or _subprocess_runner
+        self.records: list[dict[str, Any]] = []
+        self.hard_stop_reason: str | None = None
+
+    # -- entrada ---------------------------------------------------------
+    @staticmethod
+    def _prompt_of(messages: Any) -> str:
+        if not isinstance(messages, list) or len(messages) != 1:
+            raise ValueError("PiLLMClient accepts exactly one user message")
+        msg = messages[0]
+        if not isinstance(msg, dict) or msg.get("role") != "user":
+            raise ValueError("PiLLMClient accepts exactly one user message")
+        content = msg.get("content")
+        if not isinstance(content, str):
+            raise ValueError("PiLLMClient accepts only plain-text user content")
+        return content
+
+    def _command(self, model: str, system: str | None, prompt: str) -> list[str]:
+        cmd = [
+            self.pi_path,
+            "-p",
+            "--mode",
+            "json",
+            "--no-session",
+            "--no-tools",
+            "--no-extensions",
+            "--no-skills",
+            "--no-prompt-templates",
+            "--no-context-files",
+            "--no-mcp",
+        ]
+        for ext in self.extensions:
+            cmd += ["-e", ext]
+        cmd += [
+            "--provider",
+            self.provider,
+            "--model",
+            model,
+            "--thinking",
+            "off",
+        ]
+        if system:
+            cmd += ["--system-prompt", system]
+        cmd += ["--", prompt]
+        return cmd
+
+    # -- saída -----------------------------------------------------------
+    def _stop(self, reason: str) -> PiHardStop:
+        self.hard_stop_reason = reason
+        return PiHardStop(reason)
+
+    @staticmethod
+    def _parse(stdout: str) -> tuple[dict | None, Any]:
+        last: dict | None = None
+        retry_error: Any = None
+        for line in stdout.split("\n"):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(event, dict):
+                continue
+            etype = event.get("type")
+            if etype == "auto_retry_end" and event.get("success") is False:
+                retry_error = event.get("finalError") or "provider retry failed"
+            elif etype == "message_end":
+                message = event.get("message") or {}
+                if isinstance(message, dict) and message.get("role") == "assistant":
+                    last = message
+                    retry_error = None
+        return last, retry_error
+
+    def create_message(self, **kwargs: Any) -> Any:
+        if self.hard_stop_reason:
+            raise PiHardStop(f"client latched: {self.hard_stop_reason}")
+        if kwargs.get("tools"):
+            raise NotImplementedError("PiLLMClient does not support tool use")
+        model = kwargs.get("model") or self.model
+        if not model:
+            raise ValueError("model is required")
+        if self.model and model != self.model:
+            raise ValueError(f"model {model!r} differs from pinned {self.model!r}")
+        prompt = self._prompt_of(kwargs.get("messages"))
+        system = kwargs.get("system")
+
+        cmd = self._command(model, system, prompt)
+        start = time.monotonic()
+        with tempfile.TemporaryDirectory(prefix="pi-llm-") as cwd:
+            try:
+                run = self._runner(
+                    cmd, env=_child_env(), cwd=cwd, timeout=self.timeout_s
+                )
+            except subprocess.TimeoutExpired as exc:
+                raise PiCallError(f"pi timed out after {self.timeout_s}s") from exc
+        duration = time.monotonic() - start
+
+        message, retry_error = self._parse(run.stdout)
+        error_text = str((message or {}).get("errorMessage") or "")
+        if _BILLING_MARK in (run.stderr + error_text + str(retry_error)).lower():
+            raise self._stop(
+                f"billing message from provider: {error_text or run.stderr}"[:500]
+            )
+        if message is not None:
+            got_provider = str(message.get("provider") or "")
+            got_model = str(message.get("model") or "")
+            if got_provider != self.provider:
+                raise self._stop(f"unexpected provider {got_provider!r}")
+            if got_model != model:
+                raise self._stop(f"unexpected model {got_model!r}")
+            usage = message.get("usage") or {}
+            cost = usage.get("cost") or {}
+            cost_total = cost.get("total") if isinstance(cost, dict) else None
+            if isinstance(cost_total, (int, float)) and cost_total > 0:
+                raise self._stop(f"real cost reported: {cost_total}")
+        if run.returncode != 0:
+            raise PiCallError(f"pi exited {run.returncode}: {run.stderr[-500:]}")
+        if retry_error is not None:
+            raise PiCallError(f"provider retry failed: {retry_error}")
+        if message is None:
+            raise PiCallError("pi produced no assistant message")
+        stop = str(message.get("stopReason") or "")
+        if stop in ("error", "aborted"):
+            raise PiCallError(f"provider stop {stop}: {error_text[:500]}")
+
+        text = "".join(
+            b.get("text", "")
+            for b in message.get("content") or []
+            if isinstance(b, dict) and b.get("type") == "text"
+        )
+        usage = message.get("usage") or {}
+        pi_usage = PiUsage(
+            input_tokens=_int(usage.get("input")),
+            output_tokens=_int(usage.get("output")),
+            cache_read_input_tokens=_int(usage.get("cacheRead")),
+            cache_creation_input_tokens=_int(usage.get("cacheWrite")),
+        )
+        cost_total = float((usage.get("cost") or {}).get("total") or 0.0)
+        self.records.append(
+            {
+                "provider": message.get("provider"),
+                "model": message.get("model"),
+                "response_model": message.get("responseModel"),
+                "input": pi_usage.input_tokens,
+                "output": pi_usage.output_tokens,
+                "cache_read": pi_usage.cache_read_input_tokens,
+                "cache_write": pi_usage.cache_creation_input_tokens,
+                "cost_total": cost_total,
+                "stop_reason": stop,
+                "duration_s": round(duration, 3),
+                "max_tokens_requested": kwargs.get("max_tokens"),
+                "system": system,
+                "prompt": prompt,
+                "reply": text,
+            }
+        )
+        return PiMessage(
+            content=[TextBlock(text)],
+            usage=pi_usage,
+            stop_reason=_STOP_MAP.get(stop, stop),
+            provider=str(message.get("provider")),
+            model=str(message.get("model")),
+            cost_total=cost_total,
+            raw_usage=dict(usage),
+        )
+
+
+__all__ = ["PiCallError", "PiHardStop", "PiLLMClient", "PiMessage", "PiRunResult"]
