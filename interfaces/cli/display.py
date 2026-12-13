@@ -11,6 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from rich.markup import escape
 from rich.panel import Panel
 from rich.rule import Rule
 from rich.table import Table
@@ -272,9 +273,11 @@ def display_results(state: IncidentState, compact: bool = False) -> None:
     if diagnosis:
         console.print(
             Panel(
-                f"[bold]Root Cause:[/bold] {diagnosis.get('root_cause', 'Unknown')}\n"
-                f"[bold]Confidence:[/bold] {diagnosis.get('confidence', 'unknown')}\n"
-                f"[bold]Evidence:[/bold] {', '.join(diagnosis.get('evidence', [])[:3])}",
+                # AIOPS-P2 item 2: dado de telemetria/LLM sem markup Rich ativo.
+                f"[bold]Root Cause:[/bold] {escape(str(diagnosis.get('root_cause', 'Unknown')))}\n"
+                f"[bold]Confidence:[/bold] {escape(str(diagnosis.get('confidence', 'unknown')))}\n"
+                f"[bold]Evidence:[/bold] "
+                f"{escape(', '.join(str(e) for e in diagnosis.get('evidence', [])[:3]))}",
                 title="Diagnosis Result",
                 border_style="green",
             )
