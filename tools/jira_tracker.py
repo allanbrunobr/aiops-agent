@@ -12,6 +12,7 @@ ou passada explicitamente no construtor.
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 from datetime import datetime
 from typing import cast
@@ -19,6 +20,21 @@ from typing import cast
 from tools.interfaces import IncidentTracker
 
 # Mapeamento de severidade do diagnóstico para prioridade Jira
+# AIOPS-101 A6: root cause e evidências vêm de telemetria. No wiki markup do
+# Jira, !url! carrega imagem e [x|url] vira link; escapa os caracteres de markup.
+# Hífen, "+" e "?" só no início de linha (listas/citação): "payment-svc" e
+# "p95 > 2s" ficam intactos.
+_JIRA_SPECIAL = re.compile(r"([\\{}\[\]!|*_^~])")
+_JIRA_LINE_START = re.compile(r"(?m)^(\s*)([-#+?]|h[1-6]\.|bq\.)")
+
+
+def jira_escape(text: object) -> str:
+    """Texto de dado com wiki markup do Jira neutralizado (escape com barra)."""
+    value = text if isinstance(text, str) else str(text)
+    value = _JIRA_SPECIAL.sub(r"\\\1", value)
+    return _JIRA_LINE_START.sub(r"\1\\\2", value)
+
+
 SEVERITY_PRIORITY_MAP = {
     "critical": "Highest",
     "high": "High",
@@ -166,8 +182,8 @@ class JiraIncidentTracker(IncidentTracker):
         payload = {
             "fields": {
                 "project": {"key": self.project_key},
-                "summary": title,
-                "description": description,
+                "summary": jira_escape(title),
+                "description": jira_escape(description),
                 "issuetype": {"name": "Bug"},
                 "priority": {"name": priority},
                 "labels": ["aiops-generated"],
@@ -216,7 +232,7 @@ class JiraIncidentTracker(IncidentTracker):
 
         # Root cause
         parts.append("h4. Root Cause")
-        parts.append(root_cause)
+        parts.append(jira_escape(root_cause))
         parts.append("")
 
         # Timeline
@@ -225,14 +241,14 @@ class JiraIncidentTracker(IncidentTracker):
             for entry in timeline:
                 time = entry.get("time", entry.get("timestamp", "?"))
                 event = entry.get("event", entry.get("description", "?"))
-                parts.append(f"* *{time}*: {event}")
+                parts.append(f"* *{jira_escape(time)}*: {jira_escape(event)}")
             parts.append("")
 
         # Action items
         if action_items:
             parts.append("h4. Action Items")
             for item in action_items:
-                parts.append(f"# {item}")
+                parts.append(f"# {jira_escape(item)}")
             parts.append("")
 
         return "\n".join(parts)

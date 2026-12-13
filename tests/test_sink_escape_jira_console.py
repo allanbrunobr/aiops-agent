@@ -6,6 +6,7 @@ Sem rede (o _post do Jira não é chamado). Payloads fictícios.
 from __future__ import annotations
 
 import io
+import re
 
 import pytest
 from rich.console import Console
@@ -23,6 +24,11 @@ IMG = "!https://exfil.invalid/x.png!"
 LINK = "[clique|https://exfil.invalid]"
 
 
+def _unescaped(raw: str, out: str) -> bool:
+    """raw aparece sem a barra de escape do Jira antes do 1º caractere."""
+    return re.search(r"(?<!\\)" + re.escape(raw), out) is not None
+
+
 @pytest.mark.unit
 class TestJiraEscape:
     @pytest.mark.parametrize(
@@ -31,16 +37,16 @@ class TestJiraEscape:
     def test_markup_neutralized(self, payload: str) -> None:
         out = jira_escape(payload)
         for raw in ("!https://", "[clique|", "{color", "*bold*", "_it_"):
-            assert raw not in out
+            assert not _unescaped(raw, out), (raw, out)
         assert not out.startswith("h1.")
 
     def test_postmortem_body_escapes_data(self) -> None:
         body = JiraIncidentTracker._format_postmortem(
             [{"time": "10:00", "event": IMG}], f"root {LINK}", ["fix {code}x{code}"]
         )
-        assert "!https://" not in body
-        assert "[clique|" not in body
-        assert "{code}" not in body
+        assert not _unescaped("!https://", body)
+        assert not _unescaped("[clique|", body)
+        assert not _unescaped("{code}", body)
         assert body.startswith("h3. Postmortem Report")  # estrutura nossa intacta
 
     def test_create_incident_escapes_description(self, monkeypatch) -> None:
@@ -52,8 +58,8 @@ class TestJiraEscape:
             tracker, "_post", lambda ep, payload: sent.update(payload) or {"key": "K"}
         )
         tracker.create_incident(f"t {IMG}", "high", f"Root Cause: {LINK}")
-        assert "!https://" not in sent["fields"]["summary"]
-        assert "[clique|" not in sent["fields"]["description"]
+        assert not _unescaped("!https://", sent["fields"]["summary"])
+        assert not _unescaped("[clique|", sent["fields"]["description"])
 
     @pytest.mark.parametrize(
         "legit", ["Connection pool exhausted, max=50", "p95 > 2s", "HTTP 503 at 10:00"]
