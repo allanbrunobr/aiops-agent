@@ -72,12 +72,14 @@ O que o agente faz hoje neste loop: uma regra de alerta do Grafana dispara → w
 | AIOPS-109 | 3 bugs fora das famílias conhecidas (deadlock, retry storm, fd leak) | **0/3** | [`teste-loop/aiops-109/RESULTADO.md`](teste-loop/aiops-109/RESULTADO.md) |
 | AIOPS-110 | A heurística ganhou regras para essas 3 famílias, com os casos do 109 como treino | Só testes de regressão; não é medição | [`teste-loop/aiops-110/PLANO.md`](teste-loop/aiops-110/PLANO.md) |
 | AIOPS-111 | Tentativa de medir com bugs "inéditos" | **0/1 em generalização**. O r1 e o r2 repetiam a redação dos testes do 110 e contam como regressão; só o r3 era inédito, e errou. | [`teste-loop/aiops-111/RESULTADO.md`](teste-loop/aiops-111/RESULTADO.md) (errata) |
-| AIOPS-113 | Bugs escritos por um autor isolado, que nunca leu a heurística | **1/3 no total, 0/2 nos bugs de redação inédita**. O único acerto veio da mensagem padrão do SO (`[Errno 24] Too many open files`). | [`teste-loop/aiops-113/RESULTADO.md`](teste-loop/aiops-113/RESULTADO.md) |
+| AIOPS-113 | Bugs escritos por um autor isolado, que nunca leu a heurística | **1/3 no total, 0/2 nos bugs de redação inédita nas palavras-chave**. O único acerto veio da mensagem padrão do SO (`[Errno 24] Too many open files`). | [`teste-loop/aiops-113/RESULTADO.md`](teste-loop/aiops-113/RESULTADO.md) |
 
-**Lição:** a heurística `--no-llm` só reconhece o que já viu. Serve para triagem (serviço afetado, regressão de casos conhecidos), não para diagnosticar um tipo novo de falha. Quando erra, devolve confiança `low` e causa genérica. Resumo: [`docs/loop-alerta-aprendizados-108-113.md`](docs/loop-alerta-aprendizados-108-113.md).
+**Lição:** a heurística `--no-llm` só reconhece o que já viu. Serve para triagem (serviço afetado, regressão de casos conhecidos), não para diagnosticar um tipo novo de falha. Desde o AIOPS-110, quando erra, devolve confiança `low` e causa genérica (no AIOPS-109, o r1 errou com `medium`). Resumo: [`docs/loop-alerta-aprendizados-108-113.md`](docs/loop-alerta-aprendizados-108-113.md).
+
+Estes números foram medidos antes do AIOPS-101 (o diagnoser, o sanitizer e a leitura do Loki mudaram depois), e o loop não foi refeito.
 
 **Método:**
-- O plano e a previsão do resultado foram commitados antes de cada rodada, antes de qualquer container (ver o `PLANO.md` de cada card e [`teste-loop/aiops-113/PREVISAO.md`](teste-loop/aiops-113/PREVISAO.md)).
+- O plano e as causas esperadas (e, a partir do AIOPS-109, a previsão) foram commitados antes do primeiro disparo (ver o `PLANO.md` de cada card; no AIOPS-113, [`teste-loop/aiops-113/autor/PLANO.md`](teste-loop/aiops-113/autor/PLANO.md) e [`teste-loop/aiops-113/PREVISAO.md`](teste-loop/aiops-113/PREVISAO.md)).
 - No AIOPS-113 os bugs vieram de um autor isolado; os arquivos dele foram registrados com SHA-256 e conferidos por grep contra os testes anteriores antes da rodada.
 - Os exports brutos do Loki estão versionados (`teste-loop/aiops-111/loki-export/`, `teste-loop/aiops-113/loki-export/`).
 - Regra de parada: abaixo de 2/3, parar depois da última rodada e não mexer na heurística durante a medição.
@@ -492,7 +494,7 @@ Os papers são citados pelo título em [`docs/index.md`](docs/index.md). Os PDFs
 ## Limitações conhecidas
 
 - **O diagnóstico por webhook roda sem LLM nem RAG.** Por padrão, o `PipelineRunner` usa telemetria simulada (amostra fixa de logs, métricas e traces); só os alertas com o label `aiops_telemetry=loki` usam linhas de log reais do Loki. Os metadados vêm do alerta; com telemetria simulada, o diagnóstico não comprova a causa no serviço de origem.
-- **A heurística `--no-llm` não diagnostica tipos novos de falha.** 0/3 em famílias desconhecidas (AIOPS-109) e 0/2 em bugs de redação inédita (AIOPS-113); ver [Loop de alerta: resultados medidos](#loop-de-alerta-resultados-medidos). O modo LLM não foi medido nesse loop.
+- **A heurística `--no-llm` não diagnostica tipos novos de falha.** 0/3 em famílias desconhecidas (AIOPS-109) e 0/2 em bugs de redação inédita nas palavras-chave (AIOPS-113); ver [Loop de alerta: resultados medidos](#loop-de-alerta-resultados-medidos). O modo LLM não foi medido nesse loop.
 - O projeto é uma **prova de conceito**. As ações de mitigação são propostas e validadas, mas não são executadas em infraestrutura real.
 
 ---
