@@ -98,12 +98,14 @@ What the agent does today in this loop: a Grafana alert rule fires → webhook (
 | AIOPS-109 | 3 bugs outside the known families (deadlock, retry storm, fd leak) | **0/3** | [`teste-loop/aiops-109/RESULTADO.md`](teste-loop/aiops-109/RESULTADO.md) |
 | AIOPS-110 | The heuristic gained rules for those 3 families, using the 109 cases as training | Regression tests only; not a measurement | [`teste-loop/aiops-110/PLANO.md`](teste-loop/aiops-110/PLANO.md) |
 | AIOPS-111 | Attempt to measure with "new" bugs | **0/1 in generalization**. r1 and r2 repeated the wording of the 110 tests, so they count as regression; only r3 was new, and it missed. | [`teste-loop/aiops-111/RESULTADO.md`](teste-loop/aiops-111/RESULTADO.md) (errata) |
-| AIOPS-113 | Bugs written by an isolated author who never read the heuristic | **1/3 overall, 0/2 on bugs with new wording**. The only hit came from the standard OS message (`[Errno 24] Too many open files`). | [`teste-loop/aiops-113/RESULTADO.md`](teste-loop/aiops-113/RESULTADO.md) |
+| AIOPS-113 | Bugs written by an isolated author who never read the heuristic | **1/3 overall, 0/2 on bugs with new keyword wording**. The only hit came from the standard OS message (`[Errno 24] Too many open files`). | [`teste-loop/aiops-113/RESULTADO.md`](teste-loop/aiops-113/RESULTADO.md) |
 
-**Lesson:** the `--no-llm` heuristic only recognizes what it has already seen. It is useful for triage (affected service, regression of known cases), not for diagnosing a new kind of failure. When it misses, it returns `low` confidence and a generic cause. Summary: [`docs/loop-alerta-aprendizados-108-113.md`](docs/loop-alerta-aprendizados-108-113.md).
+**Lesson:** the `--no-llm` heuristic only recognizes what it has already seen. It is useful for triage (affected service, regression of known cases), not for diagnosing a new kind of failure. Since AIOPS-110, when it misses, it returns `low` confidence and a generic cause (in AIOPS-109, r1 missed with `medium`). Summary: [`docs/loop-alerta-aprendizados-108-113.md`](docs/loop-alerta-aprendizados-108-113.md).
+
+These numbers were measured before AIOPS-101 (the diagnoser, the sanitizer and the Loki reader changed afterwards), and the loop was not rerun.
 
 **Method:**
-- The plan and the predicted result were committed before each round, before any container (see the `PLANO.md` of each card and [`teste-loop/aiops-113/PREVISAO.md`](teste-loop/aiops-113/PREVISAO.md)).
+- The plan and the expected causes (and, from AIOPS-109 on, the prediction) were committed before the first trigger (see the `PLANO.md` of each card; in AIOPS-113, [`teste-loop/aiops-113/autor/PLANO.md`](teste-loop/aiops-113/autor/PLANO.md) and [`teste-loop/aiops-113/PREVISAO.md`](teste-loop/aiops-113/PREVISAO.md)).
 - In AIOPS-113 the bugs came from an isolated author; their files were recorded with SHA-256 and checked by grep against the earlier tests before the run.
 - Raw Loki exports are versioned (`teste-loop/aiops-111/loki-export/`, `teste-loop/aiops-113/loki-export/`).
 - Stop rule: below 2/3, stop after the last round and do not change the heuristic during the measurement.
@@ -580,7 +582,7 @@ The papers are cited by title in [`docs/index.md`](docs/index.md). The PDF files
 ## Known limitations
 
 - **Webhook diagnoses run without LLM or RAG.** By default `PipelineRunner` uses simulated telemetry (fixed sample logs, metrics and traces); only alerts labelled `aiops_telemetry=loki` use real log lines from Loki. Alert metadata is real; with simulated telemetry the diagnosis is not evidence about the sending service.
-- **The `--no-llm` heuristic does not diagnose new kinds of failure.** 0/3 on unknown families (AIOPS-109) and 0/2 on bugs with new wording (AIOPS-113); see [Alert loop: measured results](#alert-loop-measured-results). The LLM mode was not measured in that loop.
+- **The `--no-llm` heuristic does not diagnose new kinds of failure.** 0/3 on unknown families (AIOPS-109) and 0/2 on bugs with new keyword wording (AIOPS-113); see [Alert loop: measured results](#alert-loop-measured-results). The LLM mode was not measured in that loop.
 - **Terminal state ≠ validated fix.** With TNR simulated, a proposed action ends `AWAITING_APPROVAL` (exit `3`); `RESOLVED` is reserved for measured TNR or read-only auto-approved actions.
 - **The detection numbers are not production numbers.** The Vigia backtest is synthetic (circular); the observed-load check (AL1) is one controlled RSS ramp on one machine. Neither is recall/precision on real services, and the monitor has not been run 24/7 in production.
 - Escalation state persistence (EG1) is opt-in via the API only (no CLI flag); agent self-telemetry is process-local.
