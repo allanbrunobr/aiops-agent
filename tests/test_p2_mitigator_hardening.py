@@ -9,9 +9,13 @@ Unit, sem rede, sem LLM pago (cliente mockado). Nomes fictícios.
 
 from __future__ import annotations
 
+import json
+from unittest.mock import MagicMock
+
 import pytest
 
-from agents.mitigator import MAX_REPLICAS, MitigationAgent
+from agents.diagnoser import DiagnosisAgent
+from agents.mitigator import MAX_REPLICAS, MitigationAgent, drop_llm_fault_family
 
 pytestmark = pytest.mark.unit
 
@@ -59,3 +63,56 @@ def test_scale_ceiling_documented() -> None:
     above = _propose({**_CPU, "current_replicas": MAX_REPLICAS + 1})
     assert above["pattern_matched"] == "invalid_replicas"
     assert above["action"].command == ""
+
+
+# ------------------------------------------------------------- item 6
+def test_drop_llm_fault_family_helper() -> None:
+    d = {**_CPU, "fault_family": "connection_pool"}
+    out = drop_llm_fault_family(d)
+    assert "fault_family" not in out
+    assert out["root_cause"] == _CPU["root_cause"]
+    assert drop_llm_fault_family(["not", "a dict"]) == ["not", "a dict"]
+
+
+def test_parse_diagnosis_drops_fault_family() -> None:
+    payload = {**_CPU, "fault_family": "connection_pool"}
+    text = f"<DIAGNOSIS>{json.dumps(payload)}</DIAGNOSIS>"
+    d = DiagnosisAgent()._parse_diagnosis(text)
+    assert d is not None
+    assert "fault_family" not in d
+    out = _propose(d)
+    assert out["pattern_matched"] == "cpu"
+    assert "rollout undo" not in out["action"].command
+
+
+def test_orchestrator_synthesis_drops_fault_family() -> None:
+    from agents.orchestrator import AgentOrchestrator, InvestigationPlan
+
+    msg = MagicMock()
+    msg.content = [
+        MagicMock(text=json.dumps({**_CPU, "fault_family": "connection_pool"}))
+    ]
+    client = MagicMock()
+    client.create_message.return_value = msg
+    orch = AgentOrchestrator(
+        client=client, model="m", memory_db=None, skill_router=None
+    )
+    plan = InvestigationPlan(hypothesis="h", steps=[])
+    report = MagicMock()
+    report.to_compact_text.return_value = "summary"
+    d = orch._synthesize_diagnosis(plan, report, {})
+    assert "fault_family" not in d
+    assert _propose(d)["pattern_matched"] == "cpu"
+
+
+def test_heuristic_keeps_fault_family() -> None:
+    """Caminho heurístico: a família continua valendo (sem mudança)."""
+    out = _propose(
+        {
+            "root_cause": "Unknown fault in api-cpu",
+            "affected_services": ["api-cpu"],
+            "confidence": "low",
+            "fault_family": "connection_pool",
+        }
+    )
+    assert out["pattern_matched"] == "connection pool"
