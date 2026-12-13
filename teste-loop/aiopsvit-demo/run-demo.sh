@@ -94,6 +94,8 @@ ssh_m() { ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 "$
 for t in git docker ssh tar python3 mktemp mkfifo base64 pkill awk; do
   command -v "$t" >/dev/null 2>&1 || stop_here "ferramenta ausente no orquestrador: $t"
 done
+tar --no-xattrs --no-mac-metadata -cf /dev/null /dev/null 2>/dev/null \
+  || stop_here "o tar local não aceita --no-xattrs/--no-mac-metadata (precisa do bsdtar)"
 [ -z "$(git status --porcelain)" ] || die "worktree com mudanças; a demo roda num SHA commitado"
 [ -d "$OUT" ] && die "$OUT já existe; a demo roda UMA vez (apague só se o supervisor mandar)"
 for p in $PKGS; do
@@ -372,10 +374,14 @@ say "vaga $SLOT_NUM adquirida; teto rígido de ${CAP_S}s a partir de agora"
 WATCHDOG_PID=$!
 
 # ---------------------------------------------------------------- staging local (arquivos entram por docker cp)
+# Todo tar que alimenta docker cp vai sem xattrs nem metadados do Mac: o Linux do
+# container recusa com.apple.provenance (lsetxattr ... operation not supported).
+export COPYFILE_DISABLE=1
+tar_c() { tar --no-xattrs --no-mac-metadata -cf - "$@"; }
 STG="$STATE/stage"
 mkdir -p "$STG/aiops-deps" "$STG/aiops-drafts" "$STG/toy" "$STG/grafana"
 for p in $PKGS; do
-  (cd "$VENV_SP" && tar -cf - --exclude '__pycache__' "$p") | tar -xf - -C "$STG/aiops-deps"
+  (cd "$VENV_SP" && tar_c --exclude '__pycache__' "$p") | tar --no-xattrs --no-mac-metadata -xf - -C "$STG/aiops-deps"
 done
 cp teste-loop/aiops-108/toy/toy_service.py "$STG/toy/toy_service.py"
 cp -R "$DEMO/grafana/provisioning" "$STG/grafana/provisioning"
@@ -410,14 +416,14 @@ docker create --pull never --name "$C_AGENT" --network "$NET" --memory 1g \
   -e AIOPS_WEBHOOK_SLACK_REAL=0 \
   "$IMG_AGENT" -c "$AGENT_PY" >/dev/null
 git archive --format=tar --prefix=aiops/ HEAD | docker cp - "$C_AGENT:/"
-tar -C "$STG" -cf - aiops-deps aiops-drafts | docker cp - "$C_AGENT:/"
+tar_c -C "$STG" aiops-deps aiops-drafts | docker cp - "$C_AGENT:/"
 docker start "$C_AGENT" >/dev/null
 ev "$C_AGENT no ar (código do SHA $SHA via git archive; 6 pacotes puros em /aiops-deps; --no-llm)"
 
 docker create --pull never --name "$C_GRAFANA" --network "$NET" --memory 512m \
   -e GF_ANALYTICS_REPORTING_ENABLED=false -e GF_ANALYTICS_CHECK_FOR_UPDATES=false \
   "$IMG_GRAFANA" >/dev/null
-docker cp "$STG/grafana/provisioning/." "$C_GRAFANA:/etc/grafana/provisioning/"
+tar_c -C "$STG/grafana" provisioning | docker cp - "$C_GRAFANA:/etc/grafana/"
 docker start "$C_GRAFANA" >/dev/null
 ev "$C_GRAFANA no ar (regra LogQL do AIOPS-108 r1)"
 
@@ -441,7 +447,7 @@ docker create --pull never --name "$C_TOY" --network "$NET" --memory 256m \
   --entrypoint python3 \
   -e BUG=r1 -e LOKI_URL="http://$C_LOKI:3100" -e DURATION_S="$TOY_DURATION_S" \
   "$IMG_AGENT" /toy/toy_service.py >/dev/null
-tar -C "$STG" -cf - toy | docker cp - "$C_TOY:/"
+tar_c -C "$STG" toy | docker cp - "$C_TOY:/"
 docker start "$C_TOY" >/dev/null
 ev "toy-orders (bug r1 do AIOPS-108: conexão não devolvida ao pool no erro de validação) começou a mandar logs ao Loki"
 
