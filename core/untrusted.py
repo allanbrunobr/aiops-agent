@@ -37,13 +37,26 @@ _MARKER = re.compile(r"<(\s*/?\s*(?:untrusted_data|diagnosis)\b)", re.IGNORECASE
 _KIND_OK = re.compile(r"[^a-zA-Z0-9_:.\-]")
 
 
-def _strip_format_chars(text: str) -> str:
-    """Remove caracteres Unicode de formato (Cf): U+200B, U+200D, U+FEFF, U+00AD...
+# AIOPS-P2 revisão P2-2: Cf (U+200B, U+200D, U+FEFF, U+00AD...) só saem de dentro
+# de um marcador: do "<" até o próximo "<"/">" (no máximo 64 chars), e só se o
+# trecho sem Cf for um marcador. No resto do texto ficam (emoji com ZWJ, U+200C
+# em persa/hindi). Ex.: "<\u200b/untrusted_data>", "<untru\u200bsted_data".
+_TAG_CANDIDATE = re.compile(r"<[^<>]{0,64}")
 
-    AIOPS-P2 item 7: "<\u200b/untrusted_data>" não casava com o marcador, mas
-    o modelo lê como fechamento do bloco.
-    """
+
+def _drop_cf(text: str) -> str:
     return "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
+
+
+def _strip_format_chars(text: str) -> str:
+    """Remove os Cf de dentro dos marcadores; fora deles o texto fica igual."""
+
+    def _fix(m: re.Match[str]) -> str:
+        cand = m.group(0)
+        clean = _drop_cf(cand)
+        return clean if clean != cand and _MARKER.match(clean) else cand
+
+    return _TAG_CANDIDATE.sub(_fix, text)
 
 
 def neutralize_untrusted(text: str) -> str:
