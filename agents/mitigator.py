@@ -170,13 +170,19 @@ _DEFAULT_REVISION = 1
 
 
 def _strict_int(value: object) -> int | None:
-    """int de verdade ou string só de dígitos; bool, float e o resto → None."""
+    """int de verdade ou string só de dígitos ASCII; bool, float e o resto → None.
+
+    AIOPS-P2 item 4: ``str.isdigit`` aceita "³" (int() lança ValueError) e
+    ``int()`` aceita "٣"/"３". Só 0-9 ASCII entra no comando.
+    """
     if isinstance(value, bool):
         return None
     if isinstance(value, int):
         return value
-    if isinstance(value, str) and value.strip().isdigit():
-        return int(value.strip())
+    if isinstance(value, str):
+        text = value.strip()
+        if text.isascii() and text.isdecimal():
+            return int(text)
     return None
 
 
@@ -300,6 +306,9 @@ class MitigationAgent:
             # Réplicas/revisão vêm do diagnóstico quando disponíveis; os defaults
             # são premissas PoC documentadas, não medições (F2-3).
             current, prev = replicas
+            # AIOPS-P2 item 5: a entrada vai até MAX_REPLICAS e o scale soma 2,
+            # então o teto efetivo do comando é MAX_REPLICAS + 2 (fixado em
+            # tests/test_p2_mitigator_hardening.py; o comando antigo não muda).
             fields = {
                 "service": primary_service,
                 "current": current,
