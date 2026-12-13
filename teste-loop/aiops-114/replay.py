@@ -18,9 +18,13 @@ Regras embutidas (PLANO 169e279 + aval do supervisor):
 - trava de arquivo contra dois processos; âncora fora de ``resultados/`` que
   recusa ledger apagado ou encolhido depois de qualquer chamada (inclusive o
   smoke);
-- parada dura (``PiHardStop``: provider/modelo/responseModel diferente, custo
-  real > 0, mensagem de cobrança, entrada recusada) grava STOP no ledger; com
-  STOP, nada mais roda (exit 2). Teto global também sai com exit 2;
+- parada dura (``PiHardStop``: provider/modelo/responseModel diferente,
+  mensagem de cobrança, entrada recusada, ou o critério de cobrança do
+  coordenador — totalFromProvider, isUsingOverage, status/overageStatus do
+  evento claude-code.rate-limit, ou ausência dessa evidência) grava STOP no
+  ledger; com STOP, nada mais roda (exit 2). Teto global também sai com exit 2;
+- ``cost.total`` do pi é só estimativa de preço de lista: vai ao ledger como
+  ``list_usd`` e conta para o teto;
 - por diagnóstico, no máximo 12 chamadas (``CountingLLMClient``).
 
 Arquivo corrompido derruba o processo com erro explícito (fail-closed): export
@@ -244,6 +248,15 @@ def rows_for(sc: Scenario) -> list[Row]:
 
 # ---------------------------------------------------------------- orçamento global
 def list_price_usd(rec: dict) -> float:
+    """US$ a preço de lista: o ``cost.total`` do pi (estimativa, critério do
+    coordenador); se vier 0 ou ausente, a tabela local do sonnet-4-6."""
+    pi_cost = rec.get("cost_total")
+    if (
+        isinstance(pi_cost, (int, float))
+        and not isinstance(pi_cost, bool)
+        and pi_cost > 0
+    ):
+        return float(pi_cost)
     return sum(float(rec.get(k) or 0) * PRICE[k] for k in PRICE) / 1_000_000
 
 
@@ -396,7 +409,14 @@ class GlobalBudget:
             records = getattr(self.inner, "records", [])
             if len(records) > before:
                 rec = records[-1]
-                for k in ("input", "output", "cache_read", "cache_write", "cost_total"):
+                for k in (
+                    "input",
+                    "output",
+                    "cache_read",
+                    "cache_write",
+                    "cost_total",
+                    "cost_from_provider",
+                ):
                     row[k] = rec.get(k, 0)
                 row["list_usd"] = list_price_usd(rec)
                 self.usd += row["list_usd"]
