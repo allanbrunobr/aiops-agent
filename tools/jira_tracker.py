@@ -28,7 +28,9 @@ _JIRA_SPECIAL = re.compile(r"([\\{}\[\]!|*_^~])")
 # AIOPS-P2 item 9: "- " (hífen + espaço) é item de lista e fica; "-x", "--",
 # "----" e "-" sozinho continuam escapados.
 _JIRA_LINE_START = re.compile(r"(?m)^(\s*)(-(?! )|[#+?]|h[1-6]\.|bq\.)")
-_URL_SCHEME = re.compile(r"(?i)\b(https?|ftp|file|javascript|data):")
+# file:/data:/ftp: só com "//" depois ("Missing file: config.yaml" fica);
+# http(s): e javascript: sempre.
+_URL_SCHEME = re.compile(r"(?i)\b(https?|javascript|(?:ftp|file|data)(?=://)):")
 JIRA_SUMMARY_MAX = 255
 
 
