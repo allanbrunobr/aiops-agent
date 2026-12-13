@@ -108,44 +108,65 @@ class _Inner:
         return "ok"
 
 
+def _budget(tmp_path, inner, **kw):
+    args = {"max_calls": 99, "max_usd": 6.0, "run_id": "t"}
+    args.update(kw)
+    return replay.GlobalBudget(inner, tmp_path / "ledger.jsonl", **args)
+
+
+_SMALL = {
+    "input": 100,
+    "output": 10,
+    "cache_read": 0,
+    "cache_write": 0,
+    "cost_total": 0.0,
+}
+_BIG = {
+    "input": 1_000_000,
+    "output": 0,
+    "cache_read": 0,
+    "cache_write": 0,
+    "cost_total": 0.0,
+}
+
+
+@pytest.fixture(autouse=True)
+def _release_locks():
+    yield
+    replay.release_ledger_locks()
+
+
 def test_global_budget_counts_persists_and_stops_before_call(tmp_path):
-    ledger = tmp_path / "ledger.jsonl"
-    rec = {
-        "input": 100,
-        "output": 10,
-        "cache_read": 0,
-        "cache_write": 0,
-        "cost_total": 0.0,
-    }
-    inner = _Inner(rec)
-    b = replay.GlobalBudget(inner, ledger, max_calls=2, max_usd=6.0, run_id="t")
+    inner = _Inner(_SMALL)
+    b = _budget(tmp_path, inner, max_calls=2)
     b.create_message()
     b.create_message()
     with pytest.raises(replay.GlobalBudgetExceeded):
         b.create_message()
     assert inner.calls == 2
     # outra instância lê o ledger e continua contando
-    b2 = replay.GlobalBudget(_Inner(rec), ledger, max_calls=2, max_usd=6.0, run_id="t2")
+    b2 = _budget(tmp_path, _Inner(_SMALL), max_calls=2, run_id="t2")
     assert b2.calls == 2
     with pytest.raises(replay.GlobalBudgetExceeded):
         b2.create_message()
 
 
-def test_global_budget_stops_on_usd(tmp_path):
-    rec = {
-        "input": 1_000_000,
-        "output": 0,
-        "cache_read": 0,
-        "cache_write": 0,
-        "cost_total": 0.0,
-    }
-    b = replay.GlobalBudget(
-        _Inner(rec), tmp_path / "l.jsonl", max_calls=99, max_usd=5.0, run_id="t"
-    )
-    b.create_message()  # US$ 3
-    b.create_message()  # US$ 6 (>= teto)
+def test_global_budget_usd_cap_includes_next_call_estimate(tmp_path):
+    # P2-6: 1a chamada US$ 3; a 2a estimaria +3 (=6 > 5): não é enviada.
+    inner = _Inner(_BIG)
+    b = _budget(tmp_path, inner, max_usd=5.0)
+    b.create_message()
+    with pytest.raises(replay.GlobalBudgetExceeded, match="estimate"):
+        b.create_message()
+    assert inner.calls == 1
+
+
+def test_first_call_uses_default_estimate(tmp_path):
+    inner = _Inner(_SMALL)
+    b = _budget(tmp_path, inner, max_usd=replay.DEFAULT_NEXT_CALL_USD / 2)
     with pytest.raises(replay.GlobalBudgetExceeded):
         b.create_message()
+    assert inner.calls == 0
 
 
 def test_global_budget_exceeded_is_budget_exceeded():
@@ -159,13 +180,95 @@ def test_global_budget_counts_failed_calls(tmp_path):
         def create_message(self, **kw):
             raise RuntimeError("x")
 
-    b = replay.GlobalBudget(
-        Boom(), tmp_path / "l.jsonl", max_calls=1, max_usd=6, run_id="t"
-    )
+    b = _budget(tmp_path, Boom(), max_calls=1)
     with pytest.raises(RuntimeError):
         b.create_message()
     with pytest.raises(replay.GlobalBudgetExceeded):
         b.create_message()
+
+
+# --- P1-2: parada dura persistida, ledger âncora, trava de processo ----------
+
+
+class _HardStopper:
+    records: list = []
+
+    def create_message(self, **kw):
+        raise PiHardStop("unexpected provider 'anthropic'")
+
+
+def test_hard_stop_writes_stop_marker_and_blocks_new_budgets(tmp_path):
+    b = _budget(tmp_path, _HardStopper())
+    with pytest.raises(PiHardStop):
+        b.create_message()
+    rows = [json.loads(x) for x in (tmp_path / "ledger.jsonl").read_text().splitlines()]
+    assert any(r.get("stop") for r in rows)
+    replay.release_ledger_locks()
+    with pytest.raises(replay.LedgerRefused, match="STOP"):
+        _budget(tmp_path, _Inner(_SMALL))
+
+
+def test_hard_stop_also_blocks_the_same_instance(tmp_path):
+    b = _budget(tmp_path, _HardStopper())
+    with pytest.raises(PiHardStop):
+        b.create_message()
+    inner = _Inner(_SMALL)
+    b.inner = inner
+    with pytest.raises(replay.LedgerRefused):
+        b.create_message()
+    assert inner.calls == 0
+
+
+def test_refuses_when_ledger_vanished_after_calls(tmp_path):
+    _budget(tmp_path, _Inner(_SMALL)).create_message()
+    replay.release_ledger_locks()
+    (tmp_path / "ledger.jsonl").unlink()
+    with pytest.raises(replay.LedgerRefused, match="ledger"):
+        _budget(tmp_path, _Inner(_SMALL))
+
+
+def test_refuses_when_ledger_shrank(tmp_path):
+    b = _budget(tmp_path, _Inner(_SMALL))
+    b.create_message()
+    b.create_message()
+    replay.release_ledger_locks()
+    led = tmp_path / "ledger.jsonl"
+    led.write_text(led.read_text().splitlines()[0] + "\n")
+    with pytest.raises(replay.LedgerRefused):
+        _budget(tmp_path, _Inner(_SMALL))
+
+
+def test_anchor_lives_outside_the_ledger_dir(tmp_path):
+    led_dir = tmp_path / "res"
+    b = replay.GlobalBudget(
+        _Inner(_SMALL), led_dir / "ledger.jsonl", max_calls=9, max_usd=6, run_id="t"
+    )
+    b.create_message()
+    assert replay.anchor_path(led_dir / "ledger.jsonl").parent == tmp_path
+
+
+def test_second_process_is_refused_by_file_lock(tmp_path):
+    import subprocess
+
+    _budget(tmp_path, _Inner(_SMALL))  # este processo segura a trava
+    code = (
+        "import sys, importlib.util, pathlib;"
+        f"sys.path.insert(0, {str(ROOT)!r});"
+        f"spec = importlib.util.spec_from_file_location('r', {str(HERE / 'replay.py')!r});"
+        "m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m);"
+        "\ntry:\n"
+        f"    m.GlobalBudget(None, pathlib.Path({str(tmp_path / 'ledger.jsonl')!r}),"
+        " max_calls=1, max_usd=1, run_id='x')\n"
+        "except m.LedgerRefused as e:\n    print('REFUSED', e); sys.exit(3)\n"
+    )
+    proc = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert proc.returncode == 3, proc.stdout + proc.stderr
+    assert "lock" in proc.stdout
+
+
+def test_same_process_can_build_many_budgets(tmp_path):
+    _budget(tmp_path, _Inner(_SMALL))
+    _budget(tmp_path, _Inner(_SMALL), run_id="t2")
 
 
 def test_is_global_stop():
