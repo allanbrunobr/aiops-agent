@@ -1,3 +1,5 @@
+Nota de higiene (AIOPS-VIT, 13/12/2026): nomes de máquinas, terminais e containers de outros projetos trocados por termos genéricos; conteúdo técnico inalterado; versão original no histórico do git.
+
 # AIOPS-110 — PLANO (escrito antes de mexer no código)
 
 Card: AIOPS-110. Continua o AIOPS-109 (0/3 no modo `--no-llm`).
@@ -107,9 +109,9 @@ Regressão:
 - confiança: causa genérica nunca vem com `medium` (r1 do 109 e um caso com
   "timeout" isolado).
 
-Fluxo TDD: escrevo os testes, rodo e vejo falhar (com M5_LEVE=1, só os
+Fluxo TDD: escrevo os testes, rodo e vejo falhar (com o modo leve da máquina de orquestração, só os
 arquivos novos, se o venv tiver pytest), implemento e vejo passar. A suíte
-inteira fica para o M1 (supervisor).
+inteira fica para a fila de CI (supervisor).
 
 ## Critério de pronto
 - P1-P3 e as variantes passam: causa da família e serviço certo.

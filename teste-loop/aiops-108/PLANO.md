@@ -1,3 +1,5 @@
+Nota de higiene (AIOPS-VIT, 13/12/2026): nomes de máquinas, terminais e containers de outros projetos trocados por termos genéricos; conteúdo técnico inalterado; versão original no histórico do git.
+
 # AIOPS-108 — PLANO (escrito ANTES de subir qualquer container)
 
 Escrito em: 2026-12-11 ~15:45 -03, antes de subir Loki, Grafana, serviço,
@@ -13,7 +15,7 @@ logs desse Loki (não de fixture) e diagnostica.
 ## Arquitetura
 
 ```
- M1 (docker context m1-docker)                         M5
+ host Docker local (contexto docker)                         máquina de orquestração
  ┌───────────────────────── rede aiops108-net ─────┐
  │ aiops108-toy-rN  (python:3.12-slim, 256m)       │
  │   serviço HTTP stdlib + gerador de carga interno│
@@ -21,24 +23,23 @@ logs desse Loki (não de fixture) e diagnostica.
  │   logs -> POST /loki/api/v1/push ───────┐       │
  │                                         v       │
  │ aiops108-loki (grafana/loki:3.7.11, 512m)       │
- │   publicado só em 127.0.0.1:3108 do M1 ─────────┼── túnel ssh -L 3108 ──> agente (M5)
+ │   publicado só em 127.0.0.1:3108 do host Docker local ─────────┼── túnel ssh -L 3108 ──> agente (máquina de orquestração)
  │                                         ^       │
  │ aiops108-grafana (grafana-oss:13.0.2, 512m)     │
  │   datasource Loki (http://aiops108-loki:3100)   │
  │   3 regras LogQL (uma por rodada)               │
- │   contact point webhook -> host.docker.internal:47890 ── túnel ssh -R 47890 ──> webhook (M5)
+ │   contact point webhook -> host.docker.internal:47890 ── túnel ssh -R 47890 ──> webhook (máquina de orquestração)
  └─────────────────────────────────────────────────┘
 ```
 
-- Imagens: só as que já existem no M1 (`grafana/loki:3.7.11`,
+- Imagens: só as que já existem no host Docker local (`grafana/loki:3.7.11`,
   `grafana/grafana-oss:13.0.2`, `python:3.12-slim`; `alpine:3.20` se preciso).
   Sempre `--pull never` e `--memory`. Nomes `aiops108-*`.
 - Sem promtail: o serviço usa só a stdlib (urllib) e manda os próprios logs
   pela API de push do Loki. Nada de pip.
-- Bind mount não funciona no M1 (visto no AIOPS-100): arquivos entram por
+- Bind mount não funciona no host Docker local (visto no AIOPS-100): arquivos entram por
   `docker create` + `docker cp`.
-- Webhook: `infra/run_webhook_server.py` no M5 (venv já existente
-  `../analise/.venv`), porta 47890, Bearer de teste local, `AIOPS_DRAFT_DIR`
+- Webhook: `infra/run_webhook_server.py` na máquina de orquestração (venv local já existente), porta 47890, Bearer de teste local, `AIOPS_DRAFT_DIR`
   apontando para `teste-loop/aiops-108/rascunhos/`. Slack em dry-run, Jira não é chamado.
 - Código novo no agente: `interfaces/http/webhook/loki_telemetry.py`. Se o
   alerta tiver label `aiops_telemetry=loki`, o runner consulta
@@ -112,25 +113,25 @@ serviço primário = `toy-billing`.
   diagnóstico de um tipo de falha desconhecido para a heurística.
 - Os logs também terão ruído normal (INFO de requisições OK) para não serem só
   a linha do erro.
-- Sem testes unitários no M5. Se precisar de suíte, vai pela fila do M1 e o
+- Sem testes unitários na máquina de orquestração. Se precisar de suíte, vai pela fila de CI e o
   script do job será mostrado antes, para aprovação.
 
 ## ADENDO 1 — mudança de arquitetura (16:3x -03, ANTES de qualquer disparo)
-Motivo: o M1 recusa `ssh -L` (`permitopen` no authorized_keys, "administratively
-prohibited"). Decisão do Allan (16:02 e 16:27): o agente roda **dentro do M1**,
+Motivo: o host Docker local recusa `ssh -L` (`permitopen` no authorized_keys, "administratively
+prohibited"). Decisão do Allan (16:02 e 16:27): o agente roda **dentro do host Docker local**,
 num container na mesma rede do Loki. Não contornar a trava do SSH.
 
 - `aiops108-agent`: imagem já presente `hybrid-rag-service-api:latest`
   (`--pull never`, `--memory 1g`, rede `aiops108-net`, sem porta publicada).
   Código do worktree copiado com `docker cp` para `/aiops`; os 6 pacotes Python
   puros que faltam na imagem (pydantic_settings, structlog, drain3, cachetools,
-  jsonpickle, slack_sdk) copiados do venv local do M5 para `/aiops-deps`
+  jsonpickle, slack_sdk) copiados do venv local da máquina de orquestração para `/aiops-deps`
   (`PYTHONPATH`). Nada de pip nem download.
 - **Desvio: Python 3.11** (a imagem), e o projeto declara `>=3.12,<3.13`.
 - O webhook sobe com `create_webhook_app()` + uvicorn em `0.0.0.0:47890`, por
   um launcher de uma linha (o script `infra/run_webhook_server.py` fixa 127.0.0.1).
 - O agente lê o Loki pelo nome: `AIOPS_LOKI_URL=http://aiops108-loki:3100`.
 - O contact point do Grafana passa a ser `http://aiops108-agent:47890/webhook`.
-- Túnel -R e webhook do M5 encerrados (não são mais necessários).
+- Túnel -R e webhook da máquina de orquestração encerrados (não são mais necessários).
 - **Inalterados:** os 3 bugs, as causas esperadas, o critério (≥ 2 de 3) e a regra
   de parada.

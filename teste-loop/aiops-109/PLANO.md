@@ -1,3 +1,5 @@
+Nota de higiene (AIOPS-VIT, 13/12/2026): nomes de máquinas, terminais e containers de outros projetos trocados por termos genéricos; conteúdo técnico inalterado; versão original no histórico do git.
+
 # AIOPS-109 — PLANO (escrito ANTES de subir qualquer container)
 
 Escrito em 2026-12-11, por volta de 18:35 -03. A prova é o horário do commit
@@ -106,7 +108,7 @@ de timeout do deadlock e mediria a mesma coisa.
 ## Arquitetura (a mesma aprovada no AIOPS-108, prefixo aiops109-)
 
 ```
- M1 (contexto docker m1-docker) ─── rede aiops109-net ───────────────────┐
+ host Docker local (contexto docker) ─── rede aiops109-net ───────────────────┐
  │ aiops109-toy-rN    python:3.12-slim, --memory 256m (r3: --ulimit nofile=256:256)
  │   bug real no código, logs via POST /loki/api/v1/push (stdlib, sem pip)
  │ aiops109-loki      grafana/loki:3.7.11, --memory 512m, sem porta publicada
@@ -116,15 +118,15 @@ de timeout do deadlock e mediria a mesma coisa.
  │   contact point http://aiops109-agent:47890/webhook
  │ aiops109-agent     hybrid-rag-service-api:latest, --memory 1g, Python 3.11 (desvio aceito)
  │   código do worktree via docker cp em /aiops (incl. application/ e auth/, lição E1)
- │   os mesmos 6 pacotes puros do venv do M5 em /aiops-deps (lista do AIOPS-108,
+ │   os mesmos 6 pacotes puros do venv da máquina de orquestração em /aiops-deps (lista do AIOPS-108,
  │   nada além): pydantic_settings, structlog, drain3, cachetools, jsonpickle, slack_sdk
  │   webhook create_webhook_app() + uvicorn em 0.0.0.0:47890; AIOPS_LOKI_URL=http://aiops109-loki:3100
  │   --no-llm / no_rag, Slack dry-run, Jira não chamado, rascunhos → teste-loop/aiops-109/rascunhos/
  └────────────────────────────────────────────────────────────────────────┘
 ```
-- Sempre `--pull never`; só imagens que já estão no M1. Arquivos entram por
-  `docker create` + `docker cp` (bind mount não funciona no M1).
-- Sem túnel, sem mexer em `permitopen`. Nada de lab-afya-* nem outro container.
+- Sempre `--pull never`; só imagens que já estão no host Docker local. Arquivos entram por
+  `docker create` + `docker cp` (bind mount não funciona no host Docker local).
+- Sem túnel, sem mexer em `permitopen`. Nada de containers de outros labs nem outro container.
 - Se precisar de imagem nova, instalar algo ou copiar pacote fora da lista:
   PARO e pergunto.
 - Reaproveito `loki_telemetry.py` e o runner do AIOPS-108 sem mudança.
@@ -135,7 +137,7 @@ de timeout do deadlock e mediria a mesma coisa.
 - Testes unitários sem rede em `teste-loop/aiops-109/toy/test_toy_service.py`:
   provam que cada bug produz o defeito (deadlock com timeout curto, amplificação
   de chamadas por retry, `EMFILE` com limite baixo) e o formato das linhas, sem
-  Loki (push desligado). Não rodo suíte no M5: vai pela fila do M1, pelo supervisor.
+  Loki (push desligado). Não rodo suíte na máquina de orquestração: vai pela fila de CI, pelo supervisor.
 
 ## Execução (ordem)
 1. Commit deste PLANO.md (antes de qualquer container).

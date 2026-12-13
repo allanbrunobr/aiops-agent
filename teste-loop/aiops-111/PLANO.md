@@ -1,3 +1,5 @@
+Nota de higiene (AIOPS-VIT, 13/12/2026): nomes de máquinas, terminais e containers de outros projetos trocados por termos genéricos; conteúdo técnico inalterado; versão original no histórico do git.
+
 # AIOPS-111 — PLANO (escrito ANTES de subir qualquer container)
 
 Escrito em 2026-12-11, por volta de 21:30 -03. Branch
@@ -112,7 +114,7 @@ só para limitar a 3.
 ## Arquitetura (a do 109, aprovada pelo Allan em 11/12 16:27, prefixo aiops111-)
 
 ```
- M1 (contexto docker m1-docker) ─── rede aiops111-net ───────────────────┐
+ host Docker local (contexto docker) ─── rede aiops111-net ───────────────────┐
  │ aiops111-toy-rN    python:3.12-slim, --memory 256m, bug real no código,
  │   logs via POST /loki/api/v1/push (stdlib, sem pip)
  │ aiops111-loki      grafana/loki:3.7.11, --memory 512m, sem porta publicada
@@ -122,15 +124,15 @@ só para limitar a 3.
  │   contact point http://aiops111-agent:47890/webhook
  │ aiops111-agent     hybrid-rag-service-api:latest, --memory 1g, Python 3.11 (desvio aceito)
  │   código do worktree (git archive HEAD) via docker cp em /aiops
- │   os MESMOS 6 pacotes puros do venv do M5 em /aiops-deps, nada além:
+ │   os MESMOS 6 pacotes puros do venv da máquina de orquestração em /aiops-deps, nada além:
  │   pydantic_settings, structlog, drain3, cachetools, jsonpickle, slack_sdk
  │   webhook create_webhook_app() + uvicorn em 0.0.0.0:47890; AIOPS_LOKI_URL=http://aiops111-loki:3100
  │   --no-llm / no_rag, Slack dry-run, Jira não chamado, rascunhos → teste-loop/aiops-111/rascunhos/
  └────────────────────────────────────────────────────────────────────────┘
 ```
-- Sempre `--pull never` e `--memory`; só as 4 imagens que já estão no M1.
+- Sempre `--pull never` e `--memory`; só as 4 imagens que já estão no host Docker local.
   Arquivos entram por `docker create` + `docker cp`.
-- Sem túnel, sem mexer em `permitopen`. Nada de lab-afya-* nem outro container.
+- Sem túnel, sem mexer em `permitopen`. Nada de containers de outros labs nem outro container.
 - Se precisar de imagem nova, instalar algo ou copiar pacote fora da lista:
   PARO e pergunto.
 

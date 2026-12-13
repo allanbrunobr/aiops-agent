@@ -1,3 +1,5 @@
+Nota de higiene (AIOPS-VIT, 13/12/2026): nomes de máquinas, terminais e containers de outros projetos trocados por termos genéricos; conteúdo técnico inalterado; versão original no histórico do git.
+
 # AIOPS-111 — RESULTADO
 
 ## ERRATA (revisão independente, 11/12) — leia antes do resto
@@ -99,7 +101,7 @@ Reclassificação:
 - Primeiro container (`aiops111-net`/`aiops111-loki`): ~21:36:3x -03, depois dos 3 commits.
 - Rodadas: 21:38:03 a 21:39:51 -03. Limpeza: 21:40:08.
 - Modo `no_llm=True`, `no_rag=True`, heurística da base `7ad5fd9` (AIOPS-110) sem
-  mudança. Tudo local no M1 (`m1-docker`). Slack em dry-run, Jira não chamado.
+  mudança. Tudo no host Docker local (contexto docker). Slack em dry-run, Jira não chamado.
 
 ## Fluxo (igual ao 109, prefixo aiops111-)
 `aiops111-toy-rN` (python:3.12-slim) → push → `aiops111-loki` (3.7.11) →
@@ -156,13 +158,13 @@ em `agent-server.log`.
   `NameError: __file__` e o container não subiu. Recriei com
   `import run_webhook_server` (`PYTHONPATH` com `/aiops/infra`) + uvicorn em
   0.0.0.0:47890. App e código sem mudança.
-- **D5. Versões dos pacotes:** os mesmos 6 pacotes do venv do M5, mas o venv mudou
+- **D5. Versões dos pacotes:** os mesmos 6 pacotes do venv da máquina de orquestração, mas o venv mudou
   desde o 108: pydantic_settings 2.16.3 (era 2.16.2) e slack_sdk 3.47.0 (era
   3.46.0). Nenhum pacote fora da lista e nenhum `.so`.
-- **D6. Testes:** os 8 testes rodaram no M5 chamando as funções `test_*` direto
+- **D6. Testes:** os 8 testes rodaram na máquina de orquestração chamando as funções `test_*` direto
   (sem pytest no python do sistema; não instalei nada). 8/8 PASS, ~2 s. A suíte do
   repo (`test_docs_consistency`, `test_silent_failures`) não rodou: fica para a
-  fila do M1. Conferi à mão: sem `except …: pass` e sem uvicorn seguido de
+  fila de CI. Conferi à mão: sem `except …: pass` e sem uvicorn seguido de
   host:porta nos `.md`. `ruff format --check` (0.17.5) e `ruff check` limpos.
 - **D7. Python 3.11 na imagem do agente** (desvio já aceito).
 
@@ -193,6 +195,6 @@ em `agent-server.log`.
   aiops111-loki; toy-r1 e toy-r2 removidos ao fim de cada rodada, depois do export.
   `docker network rm aiops111-net`.
 - `docker ps -a --filter name=aiops111-` → 0; redes aiops111 → 0.
-- lab-afya-grafana e lab-afya-loki seguiram `Up 46 hours`, sem toque. Nenhum outro
+- Os containers de outros labs seguiram `Up 46 hours`, sem toque. Nenhum outro
   container tocado. Staging em /tmp removido. Sem imagem baixada, sem instalação,
   sem push nem PR.

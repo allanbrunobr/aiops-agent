@@ -1,10 +1,12 @@
+Nota de higiene (AIOPS-VIT, 13/12/2026): nomes de máquinas, terminais e containers de outros projetos trocados por termos genéricos; conteúdo técnico inalterado; versão original no histórico do git.
+
 # AIOPS-109 — RESULTADO
 
 - Plano: `teste-loop/aiops-109/PLANO.md`, commit `8c87f93` (18:35:01 -03).
 - Serviço, testes e provisionamento: commit `1c91d6e` (18:38:50 -03).
 - Primeiro container (`aiops109-loki`): ~18:39:3x -03, depois dos dois commits.
 - Rodadas: 18:40:24 a 18:43:46 -03, em sequência. Limpeza: 18:44:13.
-- Modo: `no_llm=True`, `no_rag=True`. Tudo local no M1 (`m1-docker`). Slack em
+- Modo: `no_llm=True`, `no_rag=True`. Tudo no host Docker local (contexto docker). Slack em
   dry-run, Jira não chamado, sem dados de produção, sem mensagens externas.
 - Opção 1 aprovada pelo supervisor: rodar as 3 rodadas e aplicar a regra de
   parada ao placar final.
@@ -71,11 +73,11 @@ bug.
   do erro é o `str(OSError)` do Python.
 - **D4. Testes unitários escritos, mas não executados por mim.** São 9 testes,
   sem rede, em `teste-loop/aiops-109/toy/test_toy_service.py`. Só fiz
-  `py_compile` no M5. A suíte fica para a fila do M1, pelo supervisor (ordem:
+  `py_compile` na máquina de orquestração. A suíte fica para a fila de CI, pelo supervisor (ordem:
   "não rode você").
 - **D5. Mesmos desvios aceitos do AIOPS-108:**
   - Python 3.11 na imagem;
-  - os 6 pacotes puros do venv do M5 (sem `.so`), nenhum fora da lista;
+  - os 6 pacotes puros do venv da máquina de orquestração (sem `.so`), nenhum fora da lista;
   - launcher `python -c` com `create_webhook_app()` + uvicorn em 0.0.0.0:47890.
   - Sem pip, sem download, sem imagem nova.
 - **D6. O staging do código foi via `git archive HEAD`.** Assim entraram
@@ -110,12 +112,12 @@ bug.
   aiops109-loki. toy-r1 e toy-r2 foram removidos ao fim de cada rodada.
   `docker network rm aiops109-net`.
 - `docker ps -a --filter name=aiops109-` → 0. Redes aiops109 → 0.
-- lab-afya-grafana e lab-afya-loki seguiram `Up 43 hours`, sem toque. Nenhum
+- Os containers de outros labs seguiram `Up 43 hours`, sem toque. Nenhum
   outro container tocado.
 - Staging em /tmp removido. Nenhuma imagem baixada, nada instalado, nenhum push
   ou PR.
 
-## Errata pós-execução (job do M1 em `f797d84`)
+## Errata pós-execução (job da fila de CI em `f797d84`)
 Seção acrescentada depois do commit `ea76165`. O texto acima **não foi reescrito**.
 
 ### E1. PLANO.md: mudança só de forma (original em `8c87f93`)
