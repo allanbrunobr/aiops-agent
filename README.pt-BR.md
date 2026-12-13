@@ -8,7 +8,7 @@
 ![Status](https://img.shields.io/badge/status-proof--of--concept-yellow)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-Plataforma de **resposta autônoma a incidentes** que combina LLM, RAG e uma máquina de estados multiagente para diagnosticar e propor mitigações a partir de dados de observabilidade (logs, métricas e traces).
+**Prova de conceito de resposta a incidentes** que combina LLM, RAG e uma máquina de estados multiagente para diagnosticar e propor mitigações a partir de dados de observabilidade (logs, métricas e traces).
 
 O pipeline cobre o ciclo completo de um incidente: sanitização da telemetria, pré-processamento, compressão de contexto, busca semântica em incidentes históricos, diagnóstico ReAct, proposta de mitigação, verificação de segurança e geração de postmortem.
 
@@ -27,6 +27,7 @@ A implementação é fundamentada em sete artigos acadêmicos de AIOps (2024–2
 ## Sumário
 
 - [Principais recursos](#principais-recursos)
+- [Loop de alerta: resultados medidos](#loop-de-alerta-resultados-medidos)
 - [Arquitetura](#arquitetura)
 - [Início rápido](#início-rápido)
 - [Uso da CLI](#uso-da-cli)
@@ -58,6 +59,35 @@ A implementação é fundamentada em sete artigos acadêmicos de AIOps (2024–2
 - **Interfaces**: CLI, dashboard web em tempo real (WebSocket), servidor MCP (stdio/SSE), API A2A e normalizadores de webhook (Grafana, PagerDuty, Databricks).
 - **Notificações** progressivas no Slack (Block Kit) e criação opcional de issues no Jira.
 - **Aceleração opcional em Rust** (PyO3) para os estágios críticos, com fallback automático para Python.
+
+---
+
+## Loop de alerta: resultados medidos
+
+O que o agente faz hoje neste loop: uma regra de alerta do Grafana dispara → webhook (`infra/run_webhook_server.py`) → quando o alerta traz o label `aiops_telemetry=loki`, o agente busca as linhas de log reais no Loki ([`interfaces/http/webhook/loki_telemetry.py`](interfaces/http/webhook/loki_telemetry.py)) → pipeline Blueprint no modo `--no-llm`, em que o diagnóstico vem de uma heurística por palavras-chave (`agents/diagnoser.py`) → rascunho local de card em markdown quando `AIOPS_DRAFT_DIR` está definido ([`interfaces/http/webhook/card_draft.py`](interfaces/http/webhook/card_draft.py)). O Slack rodou em dry-run e o Jira não foi chamado. Todas as rodadas usaram serviços de brinquedo com bugs reais, num host Docker local.
+
+| Card | O que mediu | Resultado | Fonte |
+|---|---|---|---|
+| AIOPS-108 | 3 bugs reais em famílias que a heurística já conhecia (pool de conexões, memória, schema), com logs de um Loki local | **3/3**. Prova o caminho de ponta a ponta, não a cobertura. | [`teste-loop/aiops-108/RESULTADO.md`](teste-loop/aiops-108/RESULTADO.md) |
+| AIOPS-109 | 3 bugs fora das famílias conhecidas (deadlock, retry storm, fd leak) | **0/3** | [`teste-loop/aiops-109/RESULTADO.md`](teste-loop/aiops-109/RESULTADO.md) |
+| AIOPS-110 | A heurística ganhou regras para essas 3 famílias, com os casos do 109 como treino | Só testes de regressão; não é medição | [`teste-loop/aiops-110/PLANO.md`](teste-loop/aiops-110/PLANO.md) |
+| AIOPS-111 | Tentativa de medir com bugs "inéditos" | **0/1 em generalização**. O r1 e o r2 repetiam a redação dos testes do 110 e contam como regressão; só o r3 era inédito, e errou. | [`teste-loop/aiops-111/RESULTADO.md`](teste-loop/aiops-111/RESULTADO.md) (errata) |
+| AIOPS-113 | Bugs escritos por um autor isolado, que nunca leu a heurística | **1/3 no total, 0/2 nos bugs de redação inédita**. O único acerto veio da mensagem padrão do SO (`[Errno 24] Too many open files`). | [`teste-loop/aiops-113/RESULTADO.md`](teste-loop/aiops-113/RESULTADO.md) |
+
+**Lição:** a heurística `--no-llm` só reconhece o que já viu. Serve para triagem (serviço afetado, regressão de casos conhecidos), não para diagnosticar um tipo novo de falha. Quando erra, devolve confiança `low` e causa genérica. Resumo: [`docs/loop-alerta-aprendizados-108-113.md`](docs/loop-alerta-aprendizados-108-113.md).
+
+**Método:**
+- O plano e a previsão do resultado foram commitados antes de cada rodada, antes de qualquer container (ver o `PLANO.md` de cada card e [`teste-loop/aiops-113/PREVISAO.md`](teste-loop/aiops-113/PREVISAO.md)).
+- No AIOPS-113 os bugs vieram de um autor isolado; os arquivos dele foram registrados com SHA-256 e conferidos por grep contra os testes anteriores antes da rodada.
+- Os exports brutos do Loki estão versionados (`teste-loop/aiops-111/loki-export/`, `teste-loop/aiops-113/loki-export/`).
+- Regra de parada: abaixo de 2/3, parar depois da última rodada e não mexer na heurística durante a medição.
+
+**Segurança (AIOPS-101, plano em [`teste-loop/aiops-101/PLANO.md`](teste-loop/aiops-101/PLANO.md)):**
+- Texto de alerta, linhas de log e respostas de API/ferramentas são tratados como dados não confiáveis. Nos prompts do LLM, entram dentro de blocos `<untrusted_data>`, com uma regra de sistema e marcadores neutralizados ([`core/untrusted.py`](core/untrusted.py)).
+- Os campos de alerta e de log são escapados no rascunho de card, no Slack e no Jira; no Loki, o label do stream prevalece sobre um campo `service` escrito no corpo do log.
+- O nome do serviço não escolhe a ação do mitigator: a heurística define uma família de falha e o mitigator a mapeia por uma tabela fixa ([`tests/test_mitigator_fault_family.py`](tests/test_mitigator_fault_family.py)).
+
+**Limites destes números:** prova de conceito; as ações são propostas, nunca executadas; o modo LLM não foi medido neste loop; serviços de brinquedo num host Docker local, não produção.
 
 ---
 
@@ -461,7 +491,8 @@ Os papers são citados pelo título em [`docs/index.md`](docs/index.md). Os PDFs
 
 ## Limitações conhecidas
 
-- **O diagnóstico por webhook usa telemetria simulada.** O `PipelineRunner` executa o engine Blueprint para os alertas da fila com uma amostra fixa de logs, métricas e traces, sem LLM nem RAG. Os metadados vêm do alerta; o diagnóstico não comprova a causa no serviço de origem.
+- **O diagnóstico por webhook roda sem LLM nem RAG.** Por padrão, o `PipelineRunner` usa telemetria simulada (amostra fixa de logs, métricas e traces); só os alertas com o label `aiops_telemetry=loki` usam linhas de log reais do Loki. Os metadados vêm do alerta; com telemetria simulada, o diagnóstico não comprova a causa no serviço de origem.
+- **A heurística `--no-llm` não diagnostica tipos novos de falha.** 0/3 em famílias desconhecidas (AIOPS-109) e 0/2 em bugs de redação inédita (AIOPS-113); ver [Loop de alerta: resultados medidos](#loop-de-alerta-resultados-medidos). O modo LLM não foi medido nesse loop.
 - O projeto é uma **prova de conceito**. As ações de mitigação são propostas e validadas, mas não são executadas em infraestrutura real.
 
 ---
