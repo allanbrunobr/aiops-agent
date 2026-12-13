@@ -99,3 +99,9 @@ docs/f5-4-*
 *.patch
 *.diff
 *-diffs*.txt
+
+# AIOPS-114: saídas brutas do pi (podem ter caminho temporário), ledger e trava
+teste-loop/aiops-114/resultados/smoke*
+teste-loop/aiops-114/resultados/*-raw*
+teste-loop/aiops-114/resultados/ledger.jsonl
+teste-loop/aiops-114/.aiops114-anchor-*
