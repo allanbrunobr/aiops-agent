@@ -50,6 +50,27 @@ def test_summary_defangs_urls() -> None:
     assert "exfil.invalid" in out
 
 
+@pytest.mark.parametrize(
+    "legit", ["Missing file: config.yaml", "data: 5 rows", "ftp: disabled"]
+)
+def test_summary_scheme_word_without_slashes_kept(legit: str) -> None:
+    """AIOPS-P2 revisão: file:/data:/ftp: só são desarmados com // depois."""
+    assert jira_summary(legit) == legit
+
+
+@pytest.mark.parametrize(
+    ("raw", "gone"),
+    [
+        ("open file:///etc/passwd", "file://"),
+        ("get ftp://exfil.invalid/x", "ftp://"),
+        ("img data://x", "data://"),
+        ("javascript:alert(1)", "javascript:"),
+    ],
+)
+def test_summary_dangerous_schemes_defanged(raw: str, gone: str) -> None:
+    assert gone not in jira_summary(raw)
+
+
 def test_create_incident_summary_plain(monkeypatch) -> None:
     sent: dict = {}
     _tracker(sent, monkeypatch).create_incident(
