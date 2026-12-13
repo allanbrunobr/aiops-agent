@@ -495,6 +495,9 @@ Os papers são citados pelo título em [`docs/index.md`](docs/index.md). Os PDFs
 
 - **O diagnóstico por webhook roda sem LLM nem RAG.** Por padrão, o `PipelineRunner` usa telemetria simulada (amostra fixa de logs, métricas e traces); só os alertas com o label `aiops_telemetry=loki` usam linhas de log reais do Loki. Os metadados vêm do alerta; com telemetria simulada, o diagnóstico não comprova a causa no serviço de origem.
 - **A heurística `--no-llm` não diagnostica tipos novos de falha.** 0/3 em famílias desconhecidas (AIOPS-109) e 0/2 em bugs de redação inédita nas palavras-chave (AIOPS-113); ver [Loop de alerta: resultados medidos](#loop-de-alerta-resultados-medidos). O modo LLM não foi medido nesse loop.
+- **Estado terminal ≠ correção validada.** Com o TNR simulado, uma ação proposta termina em `AWAITING_APPROVAL` (exit `3`); `RESOLVED` fica reservado para TNR medido ou para ações somente leitura aprovadas automaticamente.
+- **Os números de detecção não são números de produção.** O backtest do Vigia é sintético (circular); a checagem com carga observada (AL1) é uma rampa controlada de RSS numa única máquina. Nenhum dos dois é recall/precision em serviços reais, e o monitor não rodou 24/7 em produção.
+- A persistência do estado de escalada (EG1) é opt-in, só pela API (sem flag de CLI); a autotelemetria do agente é local ao processo.
 - O projeto é uma **prova de conceito**. As ações de mitigação são propostas e validadas, mas não são executadas em infraestrutura real.
 
 ---

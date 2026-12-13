@@ -53,7 +53,7 @@ Real terminal output of recent features, recorded by [`scripts/record_feature_gi
 - [Architecture](#architecture)
 - [Quick start](#quick-start)
 - [CLI usage](#cli-usage)
-- [Vigia Barato — monitoramento contínuo](#vigia-barato--monitoramento-contínuo)
+- [Vigia Barato — continuous monitoring](#vigia-barato--continuous-monitoring)
 - [Demo dashboard](#demo-dashboard)
 - [Slack notifications](#slack-notifications)
 - [Configuration](#configuration)
@@ -271,42 +271,42 @@ The three `--feedback-*` flags go together (otherwise exit `1`). This mode does 
 
 ---
 
-## Vigia Barato — monitoramento contínuo
+## Vigia Barato — continuous monitoring
 
-Modo `--monitor`: uma camada **barata** (zero token, sem LLM) vigia séries de métricas tick a tick (EWMA + tendência + ETA até saturação). Só quando prevê saturação ela **escala** para a camada **profunda** (diagnóstico V1, o mesmo Blueprint Engine). Guia completo: [`docs/continuous-monitor.md`](docs/continuous-monitor.md).
+`--monitor` mode: a **cheap** layer (zero tokens, no LLM) watches metric series tick by tick (EWMA + trend + ETA to saturation). Only when it predicts saturation does it **escalate** to the **deep** layer (V1 diagnosis, the same Blueprint Engine). Full guide: [`docs/continuous-monitor.md`](docs/continuous-monitor.md).
 
 ```bash
-# Replay de um CSV (relógio simulado, sem espera real); 5 ticks
+# Replay a CSV (simulated clock, no real waiting); 5 ticks
 python main.py --monitor --source csv://path/to/metrics.csv --ticks 5 --no-llm
 
-# Prometheus (relógio e sleep reais; roda até Ctrl+C se não houver --ticks)
+# Prometheus (real clock and sleep; runs until Ctrl+C if there is no --ticks)
 python main.py --monitor --source prometheus://localhost:9090 --interval 60 --no-llm
 
-# Demo ponta a ponta sobre o cenário HPA (gera o CSV em diretório temporário)
+# End-to-end demo on the HPA scenario (writes the CSV to a temporary directory)
 python scripts/run_continuous_demo.py
 ```
 
-| Flag | Descrição | Padrão |
-|------|-----------|--------|
-| `--monitor` | Ativa o modo (exclusivo: não combina com `--scenario`, `--data-source databricks`, `--tracker`) | off |
-| `--source URL` | Obrigatória: `csv://<arquivo>` ou `prometheus://<url>` | — |
-| `--interval SEGUNDOS` | Intervalo entre ticks (> 0) | `60` |
-| `--ticks N` | Roda N ticks e sai | sem limite |
-| `--monitor-service NOME` | Serviço informado na escalada | `hpa-demo` |
+| Flag | Description | Default |
+|------|-------------|---------|
+| `--monitor` | Turns the mode on (exclusive: does not combine with `--scenario`, `--data-source databricks`, `--tracker`) | off |
+| `--source URL` | Required: `csv://<file>` or `prometheus://<url>` | — |
+| `--interval SECONDS` | Interval between ticks (> 0) | `60` |
+| `--ticks N` | Runs N ticks and exits | no limit |
+| `--monitor-service NAME` | Service reported in the escalation | `hpa-demo` |
 
-**Exit codes do `--monitor`:** `0` sem escalada · `1` argumentos/fonte inválidos ou falha · `3` houve escalada (aprovação humana obrigatória).
+**`--monitor` exit codes:** `0` no escalation · `1` invalid arguments/source or failure · `3` an escalation happened (human approval required).
 
-**Governança da escalada (EG1).** A deduplicação "um incidente aberto → um diagnóstico" do `EscalationHook` pode ser **persistida entre restarts**, mas é *opt-in*: só com `state_path` (`EscalationHook(..., state_path=...)`); sem ele tudo segue em memória. Não há flag de CLI para isso. O monitor expõe ainda um *self-health* (`ContinuousMonitor.health`: ticks processados, escaladas, última escalada, estado da fonte `OK`/`FAIL` e falhas consecutivas), registrado em log. É governança do próprio vigia, não alta disponibilidade. Código: `pipeline/continuous_monitor.py`.
+**Escalation governance (EG1).** The "one open incident → one diagnosis" deduplication of `EscalationHook` can be **persisted across restarts**, but it is *opt-in*: only with `state_path` (`EscalationHook(..., state_path=...)`); without it everything stays in memory. There is no CLI flag for this. The monitor also exposes a *self-health* (`ContinuousMonitor.health`: ticks processed, escalations, last escalation, source state `OK`/`FAIL` and consecutive failures), written to the log. This is governance of the watcher itself, not high availability. Code: `pipeline/continuous_monitor.py`.
 
-**Checagem com carga observada (AL1).** O backtest sintético é circular (calibrado e medido no mesmo gerador). Para *esta* checagem a circularidade foi quebrada: `scripts/observed_workload.py` sobe um subprocesso "leaker" com teto (≤ 250 MB, ≤ 90 s), mede a RSS **real** dele via `ps -o rss=` (número do SO, não da nossa fórmula) e reproduz o CSV no `ContinuousMonitor`.
+**Observed-load check (AL1).** The synthetic backtest is circular (calibrated and measured on the same generator). For *this* check the circularity was broken: `scripts/observed_workload.py` starts a capped "leaker" subprocess (≤ 250 MB, ≤ 90 s), measures its **real** RSS via `ps -o rss=` (an OS number, not our formula) and replays the CSV through `ContinuousMonitor`.
 
 ```bash
 python -m scripts.observed_workload --output-dir /tmp/obs
 ```
 
-**Rótulo honesto:** é um *experimento controlado observado* — 1 métrica (RSS), 1 rampa, 1 máquina de dev — e **não** é recall/precision de produção nem valida o monitor em carga real de serviços. Lead times observados nas medições registradas: ≈ 20 s (150 MB em 30 s) e ≈ 53 s (200 MB em 60 s); variam por máquina. Detalhes e limites: [`docs/vigia-barato-backtest.md`](docs/vigia-barato-backtest.md#checagem-independente-carga-observada).
+**Honest label:** this is an *observed controlled experiment* — 1 metric (RSS), 1 ramp, 1 dev machine — and it is **not** production recall/precision, nor does it validate the monitor under real service load. Lead times observed in the recorded measurements: ≈ 20 s (150 MB in 30 s) and ≈ 53 s (200 MB in 60 s); they vary by machine. Details and limits: [`docs/vigia-barato-backtest.md`](docs/vigia-barato-backtest.md#checagem-independente-carga-observada).
 
-**Escopo honesto.** É uma prova de conceito: os dados são simulados, o fluxo é fail-closed, o monitor **nunca executa infraestrutura** — só propõe (verificação TNR sempre `simulated`) e toda ação exige aprovação humana. Não há alegação de operação em produção 24/7. Recall/precision/lead time medidos estão em [`docs/vigia-barato-backtest.md`](docs/vigia-barato-backtest.md), com os limites (ex.: o HPA não é detectado em todas as seeds).
+**Honest scope.** This is a proof of concept: the data is simulated, the flow is fail-closed, and the monitor **never executes against infrastructure** — it only proposes (TNR verification always `simulated`) and every action requires human approval. There is no claim of 24/7 production operation. Measured recall/precision/lead time are in [`docs/vigia-barato-backtest.md`](docs/vigia-barato-backtest.md), with their limits (e.g. HPA is not detected on every seed).
 
 ---
 
