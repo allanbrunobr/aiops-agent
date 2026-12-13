@@ -149,7 +149,7 @@ def _retry_signal(text: str) -> bool:
 
 
 def _detect_extra_family(templates, primary_service: str):
-    """Retorna (root_cause, evidence, confidence) para fd leak, deadlock ou retry storm.
+    """Retorna (root_cause, evidence, confidence, fault_family) para fd leak, deadlock ou retry storm.
 
     ``None`` se nenhuma família casar. Ordem: fd leak (sinal inequívoco),
     deadlock explícito, retry storm, deadlock composto (timeout esperando fila
@@ -188,6 +188,7 @@ def _detect_extra_family(templates, primary_service: str):
             "or sockets opened and not closed until the nofile limit",
             [f"FD exhaustion: {e}" for e in fd],
             "medium",
+            "fd_leak",
         )
     if dl_strong:
         return (
@@ -195,6 +196,7 @@ def _detect_extra_family(templates, primary_service: str):
             "by the lock manager)",
             [f"Lock wait: {e}" for e in dl_strong],
             "medium",
+            "deadlock",
         )
     if storm and storm_count >= _RETRY_STORM_MIN and not backoff_seen:
         return (
@@ -202,6 +204,7 @@ def _detect_extra_family(templates, primary_service: str):
             "overloaded dependency (503/429)",
             [f"Retries vs overloaded dependency: {e}" for e in storm],
             "medium",
+            "retry_storm",
         )
     if dl_comp:
         return (
@@ -211,6 +214,7 @@ def _detect_extra_family(templates, primary_service: str):
             # Inferido (sem a palavra lock/deadlock): starvation e fila lenta dão
             # o mesmo log, então não sobe a confiança.
             "low",
+            "deadlock",
         )
     return None
 
@@ -1052,6 +1056,9 @@ class DiagnosisAgent:
         evidence = []
         root_cause = f"Multiple errors detected in {primary_service}"
         known_pattern_matched = False
+        # AIOPS-101 A5(e): família estruturada para o mitigator. O root_cause
+        # carrega o nome do serviço (vindo do log) e não pode escolher a ação.
+        fault_family = "unknown"
         # Timeout sozinho é evidência, não causa: não sobe a confiança (AIOPS-110).
         timeout_seen = False
 
@@ -1062,10 +1069,12 @@ class DiagnosisAgent:
                 root_cause = f"Connection pool exhaustion in {primary_service} due to config change (max_connections reduced)"
                 evidence.append(f"Pool exhaustion: {tpl.template} (x{tpl.count})")
                 known_pattern_matched = True
+                fault_family = "connection_pool"
             elif "memory" in tpl_lower or "oom" in tpl_lower or "heap" in tpl_lower:
                 root_cause = f"Memory leak (OOM/heap exhaustion) with unclosed connections detected in {primary_service}"
                 evidence.append(f"Memory issue: {tpl.template} (x{tpl.count})")
                 known_pattern_matched = True
+                fault_family = "memory"
             elif "timed out" in tpl_lower or "timeout" in tpl_lower:
                 evidence.append(f"Timeouts: {tpl.template} (x{tpl.count})")
                 timeout_seen = True
@@ -1085,7 +1094,7 @@ class DiagnosisAgent:
         if not known_pattern_matched:
             extra = _detect_extra_family(report.log_templates, primary_service)
             if extra is not None:
-                root_cause, extra_evidence, extra_confidence = extra
+                root_cause, extra_evidence, extra_confidence, fault_family = extra
                 evidence = extra_evidence + evidence
                 known_pattern_matched = True
 
@@ -1107,11 +1116,13 @@ class DiagnosisAgent:
             confidence = "low"
             if serialization_signals:
                 root_cause = f"Data corruption or serialization/schema error detected in {primary_service}"
+                fault_family = "serialization"
             elif timeout_seen:
                 root_cause = (
                     f"Timeouts detected in {primary_service} (cause not identified: "
                     "check dependencies and locks)"
                 )
+                fault_family = "timeout"
             else:
                 root_cause = f"Unknown fault type detected in {primary_service}"
 
@@ -1121,6 +1132,7 @@ class DiagnosisAgent:
             "affected_services": affected,
             "confidence": confidence,
             "timeline": "Heuristic analysis - check logs for temporal correlation",
+            "fault_family": fault_family,
         }
         if deployed_version:
             result["deployed_version"] = deployed_version

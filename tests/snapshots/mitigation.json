@@ -21,6 +21,7 @@
       "Timeouts: Payment confirmation timeout for order <*> (x10)",
       "Timeouts: Configuration reloaded: max_connections=50, timeout=30s, pool_min_idle=5 (x1)"
     ],
+    "fault_family": "connection_pool",
     "root_cause": "Connection pool exhaustion in payment-svc due to config change (max_connections reduced)",
     "timeline": "Heuristic analysis - check logs for temporal correlation"
   },
