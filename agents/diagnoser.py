@@ -16,8 +16,9 @@ import json
 import logging
 import os
 import re
-from typing import Any
+from typing import Any, cast
 
+from agents.mitigator import drop_llm_fault_family
 from application.ports.llm_client import LLMClient
 from application.ports.reporter import (
     DIAGNOSIS_COMPLETED,
@@ -714,10 +715,12 @@ class DiagnosisAgent:
 
         json_str = text[start + len("<DIAGNOSIS>") : end].strip()
         try:
-            return json.loads(json_str)
+            parsed = json.loads(json_str)
         except json.JSONDecodeError:
             # Tenta extrair campos manualmente
             return {"root_cause": json_str, "confidence": "medium", "evidence": []}
+        # AIOPS-P2 item 6: fault_family só vale no caminho heurístico.
+        return cast("dict | None", drop_llm_fault_family(parsed))
 
     # === Enhanced TAMO-inspired tool implementations ===
 

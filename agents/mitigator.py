@@ -207,6 +207,18 @@ def _match_text(root_cause: str, affected: object) -> str:
     return text
 
 
+def drop_llm_fault_family(diagnosis: object) -> object:
+    """Remove ``fault_family`` de um diagnóstico vindo do LLM (AIOPS-P2 item 6).
+
+    ``select_pattern`` confia na família como dado estruturado da heurística.
+    Vinda do LLM, ela pularia o casamento por texto; quem recebe o JSON do
+    modelo chama esta função antes de devolver o diagnóstico.
+    """
+    if isinstance(diagnosis, dict) and "fault_family" in diagnosis:
+        return {k: v for k, v in diagnosis.items() if k != "fault_family"}
+    return diagnosis
+
+
 def select_pattern(diagnosis: dict) -> str:
     """Chave de REMEDIATION_PATTERNS para o diagnóstico.
 

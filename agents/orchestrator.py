@@ -18,7 +18,7 @@ from typing import cast
 
 from agents.detector import DetectionAgent
 from agents.diagnoser import DiagnosisAgent
-from agents.mitigator import MitigationAgent
+from agents.mitigator import MitigationAgent, drop_llm_fault_family
 from agents.skill_router import DEFAULT_SKILL, SkillRouter
 from application.ports.incident_memory import IncidentMemory
 from application.ports.llm_client import LLMClient
@@ -719,7 +719,8 @@ class AgentOrchestrator:
         # lista, null ou dict sem root_cause não são diagnóstico.
         if not isinstance(data, dict) or not data.get("root_cause"):
             return self._diagnoser.heuristic_diagnosis(report)
-        return data
+        # AIOPS-P2 item 6: fault_family só vale no caminho heurístico.
+        return cast(dict, drop_llm_fault_family(data))
 
     def _reflect_final(
         self,
