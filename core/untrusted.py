@@ -17,6 +17,7 @@ que o prompt montado separa instrução de dado.
 from __future__ import annotations
 
 import re
+import unicodedata
 
 MAX_UNTRUSTED_CHARS = 8000
 
@@ -36,9 +37,18 @@ _MARKER = re.compile(r"<(\s*/?\s*(?:untrusted_data|diagnosis)\b)", re.IGNORECASE
 _KIND_OK = re.compile(r"[^a-zA-Z0-9_:.\-]")
 
 
+def _strip_format_chars(text: str) -> str:
+    """Remove caracteres Unicode de formato (Cf): U+200B, U+200D, U+FEFF, U+00AD...
+
+    AIOPS-P2 item 7: "<\u200b/untrusted_data>" não casava com o marcador, mas
+    o modelo lê como fechamento do bloco.
+    """
+    return "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
+
+
 def neutralize_untrusted(text: str) -> str:
     """Neutraliza marcadores de bloco e de diagnóstico dentro do dado."""
-    return _MARKER.sub(lambda m: "\u2039" + m.group(1), text)
+    return _MARKER.sub(lambda m: "\u2039" + m.group(1), _strip_format_chars(text))
 
 
 def wrap_untrusted(
