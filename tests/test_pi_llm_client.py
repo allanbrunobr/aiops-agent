@@ -130,21 +130,68 @@ def test_command_pins_provider_model_and_disables_everything():
     assert cmd[-2:] == ["--", "PROMPT"]
 
 
-def test_env_drops_anthropic_api_key_without_touching_os_environ(monkeypatch):
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "fake-not-a-key")
-    monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "fake-not-a-token")
-    monkeypatch.setenv("PI_CLAUDE_CODE_ALLOW_USAGE_CREDITS", "1")
-    monkeypatch.setenv("KEEP_ME", "1")
+def test_env_is_an_allowlist_without_touching_os_environ(monkeypatch):
+    # P1-1 (revisão): lista de PERMISSÃO, não de bloqueio.
+    for k, v in {
+        "ANTHROPIC_API_KEY": "fake-not-a-key",
+        "ANTHROPIC_AUTH_TOKEN": "fake",
+        "ANTHROPIC_BASE_URL": "http://x",
+        "PI_CLAUDE_CODE_ALLOW_USAGE_CREDITS": "1",
+        "PI_CLAUDE_CODE_CONFIG_DIR": "/x",
+        "PI_CLAUDE_CODE_COMMAND": "/x/claude",
+        "CLAUDE_CONFIG_DIR": "/x",
+        "CLAUDE_CODE_USE_BEDROCK": "1",
+        "CLAUDE_CODE_USE_VERTEX": "1",
+        "CLAUDE_CODE_USE_FOUNDRY": "1",
+        "CLAUDE_CODE_EXTRA_BODY": "{}",
+        "AWS_PROFILE": "x",
+        "AWS_ACCESS_KEY_ID": "x",
+        "CLOUD_ML_REGION": "x",
+        "GOOGLE_APPLICATION_CREDENTIALS": "/x",
+        "HTTPS_PROXY": "http://x",
+        "NODE_OPTIONS": "--require /x",
+        "PI_PROVIDER": "anthropic",
+        "PI_MODEL": "x",
+        "KEEP_ME": "1",
+        "PATH": "/usr/bin:/bin",
+        "HOME": "/home/x",
+        "TMPDIR": "/tmp/x",
+        "LANG": "C.UTF-8",
+        "LC_ALL": "C.UTF-8",
+        "LC_CTYPE": "UTF-8",
+        "TERM": "dumb",
+        "USER": "x",
+        "LOGNAME": "x",
+        "SHELL": "/bin/sh",
+    }.items():
+        monkeypatch.setenv(k, v)
     runner = FakeRunner(_jsonl(_assistant_end()))
     _call(_client(runner))
     env = runner.calls[0]["env"]
-    assert "ANTHROPIC_API_KEY" not in env
-    assert "ANTHROPIC_AUTH_TOKEN" not in env
-    assert "PI_CLAUDE_CODE_ALLOW_USAGE_CREDITS" not in env
-    assert env["KEEP_ME"] == "1"
+    assert set(env) == {
+        "PATH",
+        "HOME",
+        "TMPDIR",
+        "LANG",
+        "LC_ALL",
+        "LC_CTYPE",
+        "TERM",
+        "USER",
+        "LOGNAME",
+        "SHELL",
+    }
+    assert env["PATH"] == "/usr/bin:/bin"
     import os
 
     assert os.environ["ANTHROPIC_API_KEY"] == "fake-not-a-key"
+
+
+def test_env_allowlist_skips_missing_vars(monkeypatch):
+    for k in ("TMPDIR", "LANG", "TERM", "USER", "LOGNAME", "SHELL"):
+        monkeypatch.delenv(k, raising=False)
+    runner = FakeRunner(_jsonl(_assistant_end()))
+    _call(_client(runner))
+    assert "TMPDIR" not in runner.calls[0]["env"]
 
 
 def test_runs_in_empty_cwd_with_timeout(tmp_path):
@@ -197,6 +244,43 @@ def test_only_single_user_text_message(messages):
     runner = FakeRunner(_jsonl(_assistant_end()))
     with pytest.raises(ValueError):
         _call(_client(runner), messages=messages)
+    assert runner.calls == []
+
+
+# P1-3 (revisão): o pi lê "@arquivo" e trata "-x" como opção.
+@pytest.mark.parametrize("bad", ["@/etc/passwd", "@x", "-p", "--tools bash", "-"])
+@pytest.mark.parametrize("field", ["prompt", "system"])
+def test_prompt_or_system_starting_with_at_or_dash_is_refused(field, bad):
+    runner = FakeRunner(_jsonl(_assistant_end()))
+    kw = (
+        {"system": bad}
+        if field == "system"
+        else {"messages": [{"role": "user", "content": bad}]}
+    )
+    with pytest.raises(PiHardStop):
+        _call(_client(runner), **kw)
+    assert runner.calls == []
+
+
+@pytest.mark.parametrize("field", ["prompt", "system"])
+def test_prompt_or_system_that_is_an_existing_path_is_refused(field, tmp_path):
+    f = tmp_path / "secret.txt"
+    f.write_text("x")
+    runner = FakeRunner(_jsonl(_assistant_end()))
+    kw = (
+        {"system": str(f)}
+        if field == "system"
+        else {"messages": [{"role": "user", "content": str(f)}]}
+    )
+    with pytest.raises(PiHardStop):
+        _call(_client(runner), **kw)
+    assert runner.calls == []
+
+
+def test_leading_whitespace_before_at_is_also_refused():
+    runner = FakeRunner(_jsonl(_assistant_end()))
+    with pytest.raises(PiHardStop):
+        _call(_client(runner), messages=[{"role": "user", "content": "  @x"}])
     assert runner.calls == []
 
 
@@ -340,6 +424,30 @@ def test_other_model_in_reply_is_hard_stop():
     runner = FakeRunner(_jsonl(_assistant_end(model="claude-opus-5-5")))
     with pytest.raises(PiHardStop, match="model"):
         _call(_client(runner))
+
+
+def test_response_model_different_from_requested_is_hard_stop():
+    # P2-4 (revisão)
+    end = _assistant_end()
+    end["message"]["responseModel"] = "claude-opus-5-5"
+    with pytest.raises(PiHardStop, match="responseModel"):
+        _call(_client(FakeRunner(_jsonl(end))))
+
+
+@pytest.mark.parametrize("rm", [MODEL, None])
+def test_response_model_equal_or_absent_is_ok(rm):
+    end = _assistant_end()
+    if rm is not None:
+        end["message"]["responseModel"] = rm
+    _call(_client(FakeRunner(_jsonl(end))))
+
+
+def test_dated_response_model_is_also_hard_stop():
+    # Estrito (ordem do supervisor): diferente = parada, mesmo se só tiver data.
+    end = _assistant_end()
+    end["message"]["responseModel"] = MODEL + "-20260101"
+    with pytest.raises(PiHardStop):
+        _call(_client(FakeRunner(_jsonl(end))))
 
 
 def test_real_cost_reported_is_hard_stop():
