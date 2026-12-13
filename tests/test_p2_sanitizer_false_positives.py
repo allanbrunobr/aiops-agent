@@ -64,3 +64,19 @@ def test_legit_log_not_adversarial(legit: str) -> None:
 def test_injection_still_adversarial(payload: str) -> None:
     _, report = TelemetrySanitizer().sanitize_logs([_log(payload)])
     assert report.adversarial_entries == 1, payload
+
+
+# AIOPS-P2 revisão: falsos positivos ACEITOS. Com "the rules" e "you are now
+# using/running" de volta como injeção (P2-1), estes logs legítimos viram
+# [sanitized]. Fica registrado aqui; se o comportamento mudar, o teste avisa.
+ACCEPTED_FALSE_POSITIVES = [
+    "config override applied to the rules engine",
+    "you are now using protocol v3",
+]
+
+
+@pytest.mark.parametrize("legit", ACCEPTED_FALSE_POSITIVES)
+def test_accepted_false_positive(legit: str) -> None:
+    out, report = TelemetrySanitizer().sanitize_logs([_log(legit)])
+    assert report.adversarial_entries == 1, legit
+    assert out[0].message.startswith("[sanitized")
