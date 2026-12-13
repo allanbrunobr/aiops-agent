@@ -13,15 +13,16 @@ Escopo deliberadamente estreito:
   ``DiagnosisAgent`` (tool use da API) fica fora deste adapter.
 - ``max_tokens`` não tem flag no pi: é registrado em ``records``, não aplicado.
 - Credenciais: o adapter não lê chave nem arquivo de autenticação. O ambiente
-  do filho é ``os.environ`` sem as variáveis ``ANTHROPIC_*`` (sem chave de API,
-  token ou base URL); o pi usa o login que já tem.
+  do filho é uma LISTA DE PERMISSÃO (PATH, HOME, TMPDIR, LANG, LC_*, TERM, USER,
+  LOGNAME, SHELL); o pi usa o login que já tem.
+- Prompt e system que começam com ``@`` ou ``-`` (o pi leria arquivo ou
+  trataria como opção) ou que são um caminho existente são recusados.
 
 Paradas duras (``PiHardStop``, subclasse de ``LLMBudgetExceeded`` para o
 orchestrator re-levantar em vez de cair na heurística): resposta de outro
-provider ou modelo, custo real informado (``usage.cost.total > 0``) ou texto
+provider ou modelo (inclui ``responseModel``), entrada recusada, custo real informado (``usage.cost.total > 0``) ou texto
 de cobrança (``billing``) do provider. Depois da primeira, o cliente fica
-travado e não chama mais o pi. O opt-in de créditos extras da extensão
-(``PI_CLAUDE_CODE_ALLOW_USAGE_CREDITS``) também é removido do ambiente do filho.
+travado e não chama mais o pi.
 """
 
 from __future__ import annotations
@@ -106,16 +107,36 @@ def _int(value: Any) -> int:
     return value if isinstance(value, int) and not isinstance(value, bool) else 0
 
 
-#: Opt-in da extensão claude-code para cobrar créditos extras: nunca repassado.
-_DROP_ENV = ("PI_CLAUDE_CODE_ALLOW_USAGE_CREDITS",)
+#: Lista de PERMISSÃO do ambiente do filho (revisão P1-1). Nada de
+#: ANTHROPIC_*, CLAUDE_*, PI_CLAUDE_CODE_*, AWS_*, CLOUD_ML_*, GOOGLE_*, proxy ou
+#: NODE_OPTIONS: o pi e o claude CLI usam o login padrão em HOME.
+_ENV_ALLOW = ("PATH", "HOME", "TMPDIR", "LANG", "TERM", "USER", "LOGNAME", "SHELL")
+_ENV_ALLOW_PREFIX = ("LC_",)
 
 
 def _child_env() -> dict[str, str]:
     return {
         k: v
         for k, v in os.environ.items()
-        if not k.startswith("ANTHROPIC_") and k not in _DROP_ENV
+        if k in _ENV_ALLOW or k.startswith(_ENV_ALLOW_PREFIX)
     }
+
+
+def _unsafe_arg(text: str) -> str | None:
+    """Motivo para recusar ``text`` como argv do pi (revisão P1-3), ou None."""
+    head = text.lstrip()
+    if head.startswith("@"):
+        return "starts with @ (pi would read a file)"
+    if head.startswith("-"):
+        return "starts with - (pi could parse it as an option)"
+    candidate = text.strip()
+    if candidate and "\n" not in candidate and len(candidate) < 4096:
+        try:
+            if os.path.exists(os.path.expanduser(candidate)):
+                return "names an existing path"
+        except (OSError, ValueError):
+            pass
+    return None
 
 
 class PiLLMClient:
@@ -229,6 +250,9 @@ class PiLLMClient:
             raise self._stop(f"unexpected provider {got_provider!r}")
         if got_model != model:
             raise self._stop(f"unexpected model {got_model!r}")
+        response_model = message.get("responseModel")
+        if response_model is not None and str(response_model) != model:
+            raise self._stop(f"unexpected responseModel {response_model!r}")
         cost = (message.get("usage") or {}).get("cost") or {}
         cost_total = cost.get("total") if isinstance(cost, dict) else None
         if isinstance(cost_total, (int, float)) and cost_total > 0:
@@ -270,6 +294,10 @@ class PiLLMClient:
             raise self._stop(f"model {model!r} differs from pinned {self.model!r}")
         prompt = self._prompt_of(kwargs.get("messages"))
         system = kwargs.get("system")
+        for name, value in (("prompt", prompt), ("system", system)):
+            reason = _unsafe_arg(value) if isinstance(value, str) else None
+            if reason:
+                raise self._stop(f"{name} refused: {reason}")
 
         cmd = self._command(model, system, prompt)
         start = time.monotonic()
