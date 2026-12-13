@@ -38,10 +38,20 @@ _KIND_OK = re.compile(r"[^a-zA-Z0-9_:.\-]")
 
 
 # AIOPS-P2 revisão P2-2: Cf (U+200B, U+200D, U+FEFF, U+00AD...) só saem de dentro
-# de um marcador: do "<" até o próximo "<"/">" (no máximo 64 chars), e só se o
-# trecho sem Cf for um marcador. No resto do texto ficam (emoji com ZWJ, U+200C
-# em persa/hindi). Ex.: "<\u200b/untrusted_data>", "<untru\u200bsted_data".
-_TAG_CANDIDATE = re.compile(r"<[^<>]{0,64}")
+# de um marcador: do "<" até o próximo "<"/">" (no máximo 64 chars visíveis), e
+# só se o trecho sem Cf for um marcador. No resto do texto ficam (emoji com ZWJ,
+# U+200C em persa/hindi). Ex.: "<\u200b/untrusted_data>", "<untru\u200bsted_data".
+# Revisão 2: os Cf NÃO contam nos 64 ("<" + 100 x U+200B + "/untrusted_data>").
+# Classe Cf explícita (Unicode 15.0, categoria "Cf").
+_CF_CLASS = (
+    "\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890-\u0891\u08e2\u180e"
+    "\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb"
+    "\U000110bd\U000110cd\U00013430-\U0001343f\U0001bca0-\U0001bca3"
+    "\U0001d173-\U0001d17a\U000e0001\U000e0020-\U000e007f"
+)
+_TAG_CANDIDATE = re.compile(
+    f"<(?:[{_CF_CLASS}]*[^<>{_CF_CLASS}]){{0,64}}[{_CF_CLASS}]*"
+)
 
 
 def _drop_cf(text: str) -> str:
