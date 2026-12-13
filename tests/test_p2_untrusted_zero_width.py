@@ -57,3 +57,23 @@ def test_wrapped_block_has_single_closing_marker(payload: str) -> None:
 )
 def test_legit_text_unchanged(legit: str) -> None:
     assert neutralize_untrusted(legit) == legit
+
+
+@pytest.mark.parametrize(
+    "legit",
+    [
+        "deploy ok \U0001f468\u200d\U0001f469\u200d\U0001f467 family",
+        "on-call \U0001f3f3\ufe0f\u200d\U0001f308 ack",
+        "user=\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645 login",
+        "p95 <\u200d 2s",
+    ],
+)
+def test_cf_far_from_markers_kept(legit: str) -> None:
+    """AIOPS-P2 revisão P2-2: só os Cf junto dos marcadores saem."""
+    assert neutralize_untrusted(legit) == legit
+
+
+def test_cf_near_marker_stripped_rest_kept() -> None:
+    zwj_emoji = "\U0001f468\u200d\U0001f469"
+    out = neutralize_untrusted(f"{zwj_emoji} <\u200b/untrusted_data> {zwj_emoji}")
+    assert out == f"{zwj_emoji} \u2039/untrusted_data> {zwj_emoji}"
