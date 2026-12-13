@@ -373,3 +373,77 @@ def test_scenarios_cover_the_six_rounds():
     assert replay.SCENARIOS["113-r2"].first_lines == 1006
     assert replay.SCENARIOS["113-r3"].first_lines == 57
     assert replay.SCENARIOS["109-r1"].first_lines is None
+
+
+# --- smoke: UMA chamada, prompt de plano do orchestrator num cenário do 113 ---
+
+
+def test_billing_mentions_finds_terms_case_insensitive():
+    raw = '{"x": "Claude Code BILLING note"}\nusage credits here\nextra usage\n'
+    hits = replay.billing_mentions(raw)
+    assert {h["term"] for h in hits} >= {"billing", "credits", "extra usage"}
+    assert replay.billing_mentions('{"type":"message_end","text":"ok"}') == []
+
+
+def test_billing_mentions_ignores_zero_cost_fields():
+    raw = '{"cost":{"input":0,"output":0,"total":0}}'
+    assert replay.billing_mentions(raw) == []
+
+
+def test_smoke_messages_are_the_orchestrator_plan_prompt(monkeypatch):
+    sc = replay.SCENARIOS["113-r2"]
+    kw = replay.smoke_request(sc, replay._config())
+    assert kw["model"] == replay.MODEL
+    assert "tools" not in kw
+    assert len(kw["messages"]) == 1 and kw["messages"][0]["role"] == "user"
+    prompt = kw["messages"][0]["content"]
+    assert '<untrusted_data kind="incident_summary">' in prompt
+    assert "toy-pagerelay" in prompt
+    assert kw["system"]  # regra de dado não confiável
+
+
+def test_smoke_makes_exactly_one_call(tmp_path, monkeypatch):
+    calls = []
+
+    class FakePi:
+        def __init__(self):
+            self.records = []
+            self.last_raw = {"stdout": '{"type":"x"}', "stderr": "", "returncode": 0}
+
+        def create_message(self, **kw):
+            calls.append(kw)
+            self.records.append(
+                {
+                    "provider": "claude-code",
+                    "model": replay.MODEL,
+                    "response_model": None,
+                    "input": 10,
+                    "output": 5,
+                    "cache_read": 0,
+                    "cache_write": 0,
+                    "cost_total": 0.0,
+                    "duration_s": 1.0,
+                    "reply": "{}",
+                    "prompt": kw["messages"][0]["content"],
+                    "system": kw.get("system"),
+                }
+            )
+
+            class R:
+                provider, model, cost_total = "claude-code", replay.MODEL, 0.0
+                raw_usage = {"input": 10, "output": 5, "cost": {"total": 0}}
+
+            return R()
+
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setattr(replay, "_pi_client", FakePi)
+    monkeypatch.setattr(replay, "RESULTS", tmp_path)
+    monkeypatch.setattr(replay, "LEDGER", tmp_path / "ledger.jsonl")
+    rc = replay.main(["smoke", "--scenario", "113-r2"])
+    assert rc == 0
+    assert len(calls) == 1
+    shown = json.loads((tmp_path / "smoke.json").read_text())
+    assert shown["scenario"] == "113-r2"
+    assert shown["billing_mentions"] == []
+    assert shown["ledger_line"]["run_id"] == "smoke"
+    assert (tmp_path / "smoke-raw-stdout.jsonl").exists()
