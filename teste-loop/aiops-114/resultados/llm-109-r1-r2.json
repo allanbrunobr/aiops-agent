@@ -1,0 +1,16 @@
+{
+  "scenario": "109-r1",
+  "round": 2,
+  "lines": 34,
+  "invalid": [
+    "run raised LLMBudgetExceeded: LLM call limit exceeded: 13 > 12"
+  ],
+  "seconds": 99.26,
+  "diagnosis": {},
+  "calls": 12,
+  "tokens_in": 8136,
+  "tokens_out": 4707,
+  "cost_total_pi": 0.095013,
+  "list_usd": 0.09501,
+  "auto_score": false
+}

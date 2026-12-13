@@ -1,0 +1,28 @@
+{
+  "scenario": "113-r2",
+  "round": 3,
+  "lines": 1006,
+  "invalid": [],
+  "hypothesis": "toy-pagerelay is hitting the OS/process file descriptor limit (EMFILE), confirmed by 'Too many open files' errors in accept() and delivery calls. The fd exhaustion is likely caused by a file descriptor leak where connections or sockets are not being closed properly after use, causing the fd count to grow unboundedly until new connections and deliveries fail. The 503s are a downstream symptom of the relay being unable to open new sockets.",
+  "seconds": 68.21,
+  "diagnosis": {
+    "root_cause": "toy-pagerelay exhausted the OS file descriptor limit (EMFILE) due to a file descriptor leak — connections or sockets opened for notification delivery are not being closed after use, causing the fd count to grow unboundedly until accept() and delivery calls fail with 'Too many open files' (errno 24).",
+    "evidence": [
+      "32 occurrences of 'relay: accept() failed: [Errno 24] Too many open files' logged between 02:53:22 and 02:53:37, indicating the process could no longer accept new inbound connections.",
+      "248 occurrences of 'delivery failed for notification [Errno 24] Too many open files', confirming outbound delivery sockets also could not be opened due to fd exhaustion.",
+      "506 occurrences of 'relay rejected notification 503 Service Unavailable; will retry later', showing downstream callers received 503s as a direct consequence of the fd exhaustion.",
+      "2 occurrences of 'delivery failed for notification channel=webhook: timed out', suggesting some in-flight connections were also hanging, consistent with leaked/unclosed sockets holding fd slots."
+    ],
+    "affected_services": [
+      "toy-pagerelay"
+    ],
+    "confidence": "high",
+    "timeline": "1. toy-pagerelay begins leaking file descriptors over time — sockets or connections opened for inbound accept() handling or outbound webhook/notification delivery are not reliably closed after use. 2. The process fd count grows unboundedly, eventually reaching the OS/process RLIMIT_NOFILE ceiling. 3. At ~02:53:22, fd exhaustion becomes critical: accept() starts failing with EMFILE (32 errors in ~15 seconds), blocking all new inbound connections. 4. Concurrently, outbound delivery calls also fail with EMFILE (248 errors), preventing notifications from being forwarded to their targets. 5. The relay responds to callers with HTTP 503 Service Unavailable (506 rejections), triggering retry storms from upstream clients. 6. A small number of webhook deliveries (2) also time out, likely from connections that were opened before exhaustion but left unclosed, further consuming fd slots."
+  },
+  "calls": 7,
+  "tokens_in": 5415,
+  "tokens_out": 3137,
+  "cost_total_pi": 0.0633,
+  "list_usd": 0.0633,
+  "auto_score": true
+}

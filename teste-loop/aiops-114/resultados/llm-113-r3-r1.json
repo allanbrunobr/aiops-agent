@@ -1,0 +1,29 @@
+{
+  "scenario": "113-r3",
+  "round": 1,
+  "lines": 57,
+  "invalid": [],
+  "hypothesis": "A malformed or unexpected value in an invoice message (m-000108) is causing a decimal.ConversionSyntax error during deserialization/processing of the 'invoices.created' Kafka topic. The repeated nack+requeue cycle is causing the message to poison the queue, leading to consumer lag (depth=111) as the same bad message is retried 27+ times without a dead-letter strategy.",
+  "seconds": 62.18,
+  "diagnosis": {
+    "root_cause": "A malformed decimal value in Kafka message m-000108 on the 'invoices.created' topic is triggering a decimal.ConversionSyntax error in toy-billrun's message processing logic, causing the consumer to repeatedly nack+requeue the same poison message 27 times without a dead-letter queue fallback, blocking queue progress and growing consumer lag to depth=111.",
+    "evidence": [
+      "toy-billrun logged ERROR 27 times between 02:55:43 and 02:55:56: 'consumer invoices.created: failed to process message m-000108 (delivery <*> InvalidOperation: [<class decimal.ConversionSyntax>]; nack requeue=true' — confirming the same single message is being retried in a tight loop.",
+      "WARN log 'consumer lag on invoices.created: depth=111 oldest_age_s=10.0' confirms the poison message is blocking downstream consumption and allowing lag to accumulate behind it.",
+      "The error type decimal.ConversionSyntax indicates an unparseable or non-numeric string was encountered where a decimal/numeric field was expected during message deserialization.",
+      "The requeue=true flag on every nack confirms no dead-letter queue (DLQ) or max-retry circuit-breaker is configured, allowing the poison message to cycle indefinitely.",
+      "Fault classification assigned the highest score to 'deployment_issue', suggesting a recent code change or upstream producer schema change may have introduced the malformed value, though a data-quality / schema contract violation remains the primary candidate."
+    ],
+    "affected_services": [
+      "toy-billrun"
+    ],
+    "confidence": "high",
+    "timeline": "1. An invoice message (m-000108) is published to the 'invoices.created' Kafka topic containing a malformed or non-numeric value in a decimal field (likely 'amount', 'total', or similar monetary field). 2. toy-billrun's consumer attempts to deserialize/process the message and raises decimal.ConversionSyntax. 3. The consumer nacks the message with requeue=true, returning it to the head of the queue. 4. The retry loop repeats 27+ times over ~13 seconds (02:55:43–02:55:56) with no backoff, DLQ routing, or max-retry guard triggering. 5. All subsequent valid messages on the partition are blocked behind m-000108, causing consumer lag to reach depth=111 with oldest_age_s=10.0. 6. No metric anomalies were separately detected, suggesting the impact is currently contained to this consumer partition but will worsen as new messages arrive."
+  },
+  "calls": 7,
+  "tokens_in": 4975,
+  "tokens_out": 2805,
+  "cost_total_pi": 0.057,
+  "list_usd": 0.057,
+  "auto_score": true
+}

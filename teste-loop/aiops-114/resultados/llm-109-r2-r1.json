@@ -1,0 +1,29 @@
+{
+  "scenario": "109-r2",
+  "round": 1,
+  "lines": 476,
+  "invalid": [],
+  "hypothesis": "The pricing service itself is actively rejecting requests with 503 overloaded responses due to its own internal concurrency/capacity limit (in_flight=4/4 is the pricing service's own concurrency cap being reported back), and the pricing service may be experiencing elevated load or a resource exhaustion condition. The issue is server-side on the pricing service, not a client-side proxy or sidecar.",
+  "seconds": 96.95,
+  "diagnosis": {
+    "root_cause": "The pricing service is operating at its maximum concurrency limit (in_flight=4/4), causing it to actively shed load by returning 503 overloaded responses, which in turn causes the toy-checkout service to exhaust its retry budget and fail checkout requests.",
+    "evidence": [
+      "toy-checkout logs show 104 occurrences of '503 overloaded (in_flight=4/4)' warnings, indicating the pricing service is consistently at its concurrency cap of 4 in-flight requests",
+      "toy-checkout logs show 26 occurrences of 'checkout failed: pricing unavailable after 5 attempts', confirming retries are fully exhausted with no recovery",
+      "The in_flight=4/4 pattern is consistent and repetitive across 104 warn-level events, suggesting a sustained capacity ceiling rather than a transient spike",
+      "No logs were found in the pricing service for the keyword 'overloaded', suggesting either the pricing service is not emitting internal overload logs (possible sidecar/proxy is generating the 503s) or pricing service logging is insufficient — this introduces uncertainty about whether the rejection is from the pricing service itself or an intermediary (e.g., envoy sidecar, load balancer)"
+    ],
+    "affected_services": [
+      "toy-checkout",
+      "pricing"
+    ],
+    "confidence": "medium",
+    "timeline": "1. The pricing service (or a proxy in front of it) reaches its concurrency limit of 4 simultaneous in-flight requests. 2. Subsequent requests from toy-checkout are rejected with HTTP 503 'overloaded' responses carrying the in_flight=4/4 signal. 3. toy-checkout retries each failed pricing call up to 5 attempts, all of which return 503. 4. After exhausting retries, toy-checkout logs a checkout failure and returns a 'pricing unavailable' error to the caller. 5. This pattern repeats at least 26 times (failed checkouts) with 104 total rejected pricing calls, indicating the pricing service has been saturated for a sustained period."
+  },
+  "calls": 11,
+  "tokens_in": 7377,
+  "tokens_out": 4653,
+  "cost_total_pi": 0.091926,
+  "list_usd": 0.09193,
+  "auto_score": false
+}

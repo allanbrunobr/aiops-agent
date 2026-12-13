@@ -1,0 +1,29 @@
+{
+  "scenario": "113-r2",
+  "round": 1,
+  "lines": 1006,
+  "invalid": [],
+  "hypothesis": "toy-pagerelay is exhausting its file descriptor limit (EMFILE / 'Too many open files'), likely due to leaked or unclosed file descriptors — most probably from webhook HTTP connections that are not being closed/released after timeouts or 503 errors. The accumulation of open sockets/FDs eventually prevents accept() from opening new connections, causing a cascade of delivery failures.",
+  "seconds": 47.03,
+  "diagnosis": {
+    "root_cause": "toy-pagerelay exhausted its OS file descriptor limit due to leaked/unclosed socket file descriptors from webhook HTTP connections that were not properly released after timeout or 503 errors, causing accept() to fail with EMFILE and preventing any new connections from being established.",
+    "evidence": [
+      "32 occurrences of 'relay: accept() failed: [Errno 24] Too many open files' confirm the OS-level file descriptor limit was reached, blocking all new inbound connection acceptance.",
+      "248 occurrences of 'delivery failed for notification ... [Errno 24] Too many open files' show that outbound webhook delivery attempts also failed due to FD exhaustion, confirming descriptors were leaked on both inbound and outbound paths.",
+      "506 occurrences of 'relay rejected notification ... 503 Service Unavailable; will retry later' beginning at 02:52:56 indicate upstream webhook endpoints were already under stress or unavailable, causing connections to linger rather than close cleanly.",
+      "2 occurrences of 'delivery failed for notification ... channel=webhook: timed out' confirm that connections were being held open past their expected lifetime, consistent with FD leakage on timeout paths.",
+      "The timeline shows 503/timeout errors (02:52:56) preceded EMFILE errors, establishing that unreleased connections from failed/retried deliveries were the accumulation mechanism that eventually exhausted the FD pool."
+    ],
+    "affected_services": [
+      "toy-pagerelay"
+    ],
+    "confidence": "high",
+    "timeline": "1) 02:52:56 — toy-pagerelay begins receiving 503 Service Unavailable responses from downstream webhook targets; retry logic re-queues notifications but HTTP connections are not properly closed/returned to pool. 2) Concurrently, two webhook delivery attempts time out; timed-out connections are also not cleanly closed, further leaking file descriptors. 3) As retries accumulate over the following minutes, the number of open (leaked) socket FDs grows continuously toward the OS per-process limit. 4) The FD limit is eventually breached: accept() calls begin failing with EMFILE (32 errors), making toy-pagerelay unable to accept any new inbound connections. 5) Outbound delivery attempts also fail with EMFILE (248 errors) because even opening a new socket for outbound HTTP requires a free FD. 6) The service enters a cascading failure state: no new notifications can be accepted, no pending notifications can be delivered, and retry storms continue to hold existing FDs open — sustaining the exhaustion condition until the process is restarted or FDs are forcibly reclaimed."
+  },
+  "calls": 4,
+  "tokens_in": 3071,
+  "tokens_out": 2164,
+  "cost_total_pi": 0.041673,
+  "list_usd": 0.04167,
+  "auto_score": true
+}

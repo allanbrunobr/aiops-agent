@@ -1,0 +1,28 @@
+{
+  "scenario": "113-r3",
+  "round": 2,
+  "lines": 57,
+  "invalid": [],
+  "hypothesis": "A malformed or unexpected decimal value in an invoice message (m-000108) on the 'invoices.created' Kafka topic is causing repeated deserialization/conversion failures (decimal.ConversionSyntax), leading to nack+requeue loops that are building consumer lag (depth=111). The root cause is likely a producer pushing a non-numeric or improperly formatted numeric field (e.g., empty string, 'null', currency symbol) into the invoice payload.",
+  "seconds": 48.18,
+  "diagnosis": {
+    "root_cause": "A malformed decimal field in Kafka message m-000108 on the 'invoices.created' topic is causing repeated deserialization failures (decimal.ConversionSyntax) in the toy-billrun consumer, which nacks and requeues the message in an infinite retry loop, building consumer lag.",
+    "evidence": [
+      "toy-billrun logged 27 identical ERROR entries between 02:55:43 and 02:55:56: 'consumer invoices.created: failed to process message m-000108 (delivery <*> InvalidOperation: [<class decimal.ConversionSyntax>]; nack requeue=true' — confirming a tight, rapid retry loop on a single poison-pill message.",
+      "Consumer lag warning logged for 'invoices.created': depth=111, oldest_age_s=10.0 — consistent with a blocked consumer that cannot advance past the offending message, allowing downstream messages to pile up.",
+      "The error pattern is isolated exclusively to message m-000108; no other message IDs appear in the ConversionSyntax error logs, indicating a single poison-pill rather than a systemic producer encoding regression.",
+      "The Python decimal.ConversionSyntax exception is raised when Decimal() is called on a non-numeric string (e.g., empty string, 'null', currency symbol such as '$10.00'), pointing to a specific malformed numeric field in the invoice payload."
+    ],
+    "affected_services": [
+      "toy-billrun"
+    ],
+    "confidence": "high",
+    "timeline": "02:55:43 — toy-billrun consumer reads message m-000108 from the 'invoices.created' Kafka topic and attempts to deserialize/convert a decimal field; conversion fails with decimal.ConversionSyntax. Consumer nacks the message with requeue=true, causing the broker to immediately redeliver it. Between 02:55:43 and 02:55:56 (~13 seconds) the same failure repeats at least 27 times in a tight loop. With the consumer stuck on m-000108, all subsequent messages on the partition queue behind it; consumer lag reaches depth=111 with oldest_age_s=10.0, as captured in a WARN log. No other message IDs trigger the same error, confirming the fault is confined to m-000108."
+  },
+  "calls": 5,
+  "tokens_in": 3649,
+  "tokens_out": 2262,
+  "cost_total_pi": 0.044877,
+  "list_usd": 0.04488,
+  "auto_score": true
+}
