@@ -20,9 +20,13 @@ Escopo deliberadamente estreito:
 
 Paradas duras (``PiHardStop``, subclasse de ``LLMBudgetExceeded`` para o
 orchestrator re-levantar em vez de cair na heurística): resposta de outro
-provider ou modelo (inclui ``responseModel``), entrada recusada, custo real informado (``usage.cost.total > 0``) ou texto
-de cobrança (``billing``) do provider. Depois da primeira, o cliente fica
-travado e não chama mais o pi.
+provider ou modelo (inclui ``responseModel``), entrada recusada, texto de
+cobrança (``billing``) do provider, ou o critério de cobrança do coordenador
+(``_billing_evidence_problem``: ``totalFromProvider``, ``isUsingOverage``,
+``status``/``overageStatus`` do evento ``claude-code.rate-limit``; sem
+evidência também para). ``usage.cost.total`` é só estimativa de preço de lista
+(``records[*].cost_total``) e não para nada. Depois da primeira parada, o
+cliente fica travado e não chama mais o pi.
 """
 
 from __future__ import annotations
@@ -136,6 +140,52 @@ def _unsafe_arg(text: str) -> str | None:
                 return "names an existing path"
         except (OSError, ValueError):
             pass
+    return None
+
+
+_RATE_LIMIT_EVENT = "claude-code.rate-limit"
+
+
+def _rate_limits(message: dict) -> list[dict]:
+    diags = message.get("diagnostics")
+    if not isinstance(diags, list):
+        return []
+    out: list[dict] = []
+    for d in diags:
+        if isinstance(d, dict) and d.get("type") == _RATE_LIMIT_EVENT:
+            details = d.get("details")
+            out.append(details if isinstance(details, dict) else {})
+    return out
+
+
+def _billing_evidence_problem(message: dict) -> str | None:
+    """Motivo de parada dura pelo critério de cobrança, ou None.
+
+    Critério do coordenador (opção 1), por chamada: para se
+    ``usage.cost.totalFromProvider`` não for ``False``; ou se, em QUALQUER
+    evento ``claude-code.rate-limit``, ``isUsingOverage`` não for ``False``,
+    ``status`` não for ``"allowed"`` ou ``overageStatus`` não for
+    ``"rejected"``. Sem o evento ou sem algum campo = sem evidência = para.
+    ``cost.total`` (preço de lista calculado pelo pi) NÃO para.
+    """
+    cost = (message.get("usage") or {}).get("cost")
+    from_provider = cost.get("totalFromProvider") if isinstance(cost, dict) else None
+    if from_provider is not False:
+        return f"billing evidence: totalFromProvider={from_provider!r} (need false)"
+    events = _rate_limits(message)
+    if not events:
+        return "billing evidence: no claude-code.rate-limit event in reply"
+    for rl in events:
+        for key, want in (
+            ("isUsingOverage", False),
+            ("status", "allowed"),
+            ("overageStatus", "rejected"),
+        ):
+            if key not in rl:
+                return f"billing evidence: rate-limit field {key} missing"
+            got = rl[key]
+            if type(got) is not type(want) or got != want:
+                return f"billing evidence: rate-limit {key}={got!r} (need {want!r})"
     return None
 
 
@@ -255,10 +305,9 @@ class PiLLMClient:
         response_model = message.get("responseModel")
         if response_model is not None and str(response_model) != model:
             raise self._stop(f"unexpected responseModel {response_model!r}")
-        cost = (message.get("usage") or {}).get("cost") or {}
-        cost_total = cost.get("total") if isinstance(cost, dict) else None
-        if isinstance(cost_total, (int, float)) and cost_total > 0:
-            raise self._stop(f"real cost reported: {cost_total}")
+        reason = _billing_evidence_problem(message)
+        if reason:
+            raise self._stop(reason)
 
     @staticmethod
     def _check_call_errors(
@@ -345,6 +394,10 @@ class PiLLMClient:
                 "cache_read": pi_usage.cache_read_input_tokens,
                 "cache_write": pi_usage.cache_creation_input_tokens,
                 "cost_total": cost_total,
+                "cost_from_provider": (usage.get("cost") or {}).get(
+                    "totalFromProvider"
+                ),
+                "rate_limit": next(reversed(_rate_limits(message)), None),
                 "stop_reason": stop,
                 "duration_s": round(duration, 3),
                 "max_tokens_requested": kwargs.get("max_tokens"),
