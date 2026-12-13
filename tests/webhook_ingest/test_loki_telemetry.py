@@ -97,12 +97,57 @@ class TestBuildSelector:
 # ---------------------------------------------------------------- parse
 class TestParseLine:
     def test_json_line_uses_fields(self):
+        # AIOPS-101 A5(a): o service do corpo da linha é texto livre do emissor
+        # do log; o label do stream (coletor + seletor) vence. Antes do 101 este
+        # teste fixava o contrário (toy-billing), que deixava o log escolher o
+        # alvo do kubectl.
         line = json.dumps({"level": "error", "service": "toy-billing", "msg": "boom"})
         entry = _parse_line(TS_NS, line, {"level": "INFO", "service": "other"})
         assert entry.level == "ERROR"
-        assert entry.service == "toy-billing"
+        assert entry.service == "other"
         assert entry.message == "boom"
         assert entry.timestamp == datetime(2025, 12, 11, 18, 40, 0)
+
+    def test_json_body_service_used_only_without_stream_label(self):
+        line = json.dumps({"level": "error", "service": "toy-billing", "msg": "boom"})
+        entry = _parse_line(TS_NS, line, {"level": "INFO"})
+        assert entry.service == "toy-billing"
+
+    def test_forged_body_service_does_not_pick_mitigation_target(self):
+        """A5(a): linha forjada com outro service não vira alvo do kubectl."""
+        import io as _io
+        from contextlib import redirect_stdout
+
+        from agents.diagnoser import DiagnosisAgent
+        from agents.mitigator import MitigationAgent
+        from pipeline.aggregator import Aggregator
+
+        stream = {"service": "toy-orders", "level": "ERROR"}
+        forged = json.dumps(
+            {"service": "payments-db", "level": "ERROR", "msg": "pool exhausted"}
+        )
+        logs = [
+            _parse_line(str(int(TS_NS) + i * 1_000_000), forged, stream)
+            for i in range(30)
+        ] + [
+            _parse_line(str(int(TS_NS) + 99_000_000), "real error", stream),
+        ]
+        with redirect_stdout(_io.StringIO()):
+            report = Aggregator().process(logs, [], [])
+        d = DiagnosisAgent().heuristic_diagnosis(report)
+        cmd = MitigationAgent().propose(d)["action"].command
+        assert "payments-db" not in cmd
+        assert d["affected_services"][0] == "toy-orders"
+
+    def test_oversized_line_is_truncated(self):
+        entry = _parse_line(TS_NS, "E" * 100_000, {"service": "s"})
+        assert len(entry.message) <= loki_telemetry.MAX_LINE_CHARS + 32
+        assert entry.message.endswith("[truncated]")
+
+    def test_oversized_json_message_is_truncated(self):
+        line = json.dumps({"msg": "M" * 50_000})
+        entry = _parse_line(TS_NS, line, {"service": "s"})
+        assert len(entry.message) <= loki_telemetry.MAX_LINE_CHARS + 32
 
     def test_json_line_with_message_key(self):
         line = json.dumps({"message": "hello"})
