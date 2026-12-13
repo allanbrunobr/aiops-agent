@@ -76,11 +76,6 @@ def _truncate(text: str, limit: int = MAX_SECTION_TEXT) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
-# AIOPS-101 A3/A6: texto vindo do alerta/log pode trazer URL; o Slack não
-# busca prévia (unfurl) de nada que o agente posta.
-_NO_UNFURL: dict[str, bool] = {"unfurl_links": False, "unfurl_media": False}
-
-
 def _escape_slack(text: str) -> str:
     """Escape Slack control entities; templates do not use Slack link/mention syntax."""
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -305,7 +300,8 @@ class SlackNotifier:
 
         async def _send() -> Any:
             return await self._client.chat_postMessage(  # type: ignore[union-attr]
-                **_NO_UNFURL,
+                unfurl_links=False,
+                unfurl_media=False,
                 channel=self._channel,
                 blocks=_fit_blocks(blocks),
                 text=_escape_slack(f"Incident {cid}: Diagnosing..."),
@@ -348,7 +344,8 @@ class SlackNotifier:
 
         async def _send() -> Any:
             return await self._client.chat_update(  # type: ignore[union-attr]
-                **_NO_UNFURL,
+                unfurl_links=False,
+                unfurl_media=False,
                 channel=channel_id,
                 ts=ts,
                 blocks=_fit_blocks(blocks),
@@ -391,7 +388,8 @@ class SlackNotifier:
         async def _send() -> None:
             if ts:
                 await self._client.chat_update(  # type: ignore[union-attr]
-                    **_NO_UNFURL,
+                    unfurl_links=False,
+                    unfurl_media=False,
                     channel=channel_id,
                     ts=ts,
                     blocks=_fit_blocks(blocks),
@@ -399,7 +397,8 @@ class SlackNotifier:
                 )
             else:
                 await self._client.chat_postMessage(  # type: ignore[union-attr]
-                    **_NO_UNFURL,
+                    unfurl_links=False,
+                    unfurl_media=False,
                     channel=self._channel,
                     blocks=_fit_blocks(blocks),
                     text=fallback_text,
@@ -461,7 +460,8 @@ class SlackNotifier:
         async def _send() -> None:
             if ts:
                 await self._client.chat_update(  # type: ignore[union-attr]
-                    **_NO_UNFURL,
+                    unfurl_links=False,
+                    unfurl_media=False,
                     channel=channel_id,
                     ts=ts,
                     blocks=_fit_blocks(blocks),
@@ -469,7 +469,8 @@ class SlackNotifier:
                 )
             else:
                 await self._client.chat_postMessage(  # type: ignore[union-attr]
-                    **_NO_UNFURL,
+                    unfurl_links=False,
+                    unfurl_media=False,
                     channel=self._channel,
                     blocks=_fit_blocks(blocks),
                     text=_escape_slack(f"Incident {cid}: Pipeline failed"),
@@ -644,7 +645,8 @@ class SlackNotifier:
 
         async def _send() -> None:
             await cast(AsyncWebClient, self._client).chat_postMessage(
-                **_NO_UNFURL,
+                unfurl_links=False,
+                unfurl_media=False,
                 channel=self._channel,
                 text=_escape_slack(f"{event.event_type}: {scenario}"),
                 attachments=[{"color": color, "blocks": _fit_blocks(blocks)}],
@@ -668,7 +670,8 @@ class SlackNotifier:
 
         async def _send() -> None:
             await self._client.chat_postMessage(  # type: ignore[union-attr]
-                **_NO_UNFURL,
+                unfurl_links=False,
+                unfurl_media=False,
                 channel=self._channel,
                 text=_escape_slack(f"Incident resolved: {scenario}"),
                 attachments=[
@@ -754,7 +757,8 @@ class SlackNotifier:
 
         async def _send() -> None:
             await self._client.chat_postMessage(  # type: ignore[union-attr]
-                **_NO_UNFURL,
+                unfurl_links=False,
+                unfurl_media=False,
                 channel=self._channel,
                 blocks=_fit_blocks(blocks),
                 text=_escape_slack(f"Diagnosis {cid}: {status}"),
