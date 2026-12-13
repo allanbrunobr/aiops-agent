@@ -334,7 +334,12 @@ class GlobalBudget:
         except json.JSONDecodeError as exc:
             raise LedgerRefused(f"corrupt ledger {ledger.name}: {exc}") from exc
         anchor = anchor_path(ledger)
-        expected = int(anchor.read_text().strip() or 0) if anchor.exists() else 0
+        expected = 0
+        if anchor.exists():
+            try:
+                expected = int(anchor.read_text().strip() or 0)
+            except ValueError as exc:
+                raise LedgerRefused(f"corrupt anchor {anchor.name}: {exc}") from exc
         if expected and not ledger.exists():
             raise LedgerRefused(f"ledger vanished after {expected} rows: {ledger.name}")
         if len(rows) < expected:
