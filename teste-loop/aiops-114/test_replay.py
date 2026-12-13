@@ -497,3 +497,44 @@ def test_list_usd_prefers_pi_cost_total_over_local_table():
         "cost_total": 0.0,
     }
     assert replay.list_price_usd(rec0) == pytest.approx(3.0)
+
+
+# --- P2 (a): brutos do pi, âncora e trava fora do git -------------------------
+
+
+@pytest.mark.parametrize(
+    "rel",
+    [
+        "teste-loop/aiops-114/resultados/smoke-raw-stdout.jsonl",
+        "teste-loop/aiops-114/resultados/smoke-raw-stderr.txt",
+        "teste-loop/aiops-114/resultados/smoke.json",
+        "teste-loop/aiops-114/resultados/ledger.jsonl",
+        "teste-loop/aiops-114/resultados/llm-113-r1-r1-raw.txt",
+        "teste-loop/aiops-114/.aiops114-anchor-resultados-ledger.jsonl",
+        "teste-loop/aiops-114/.aiops114-anchor-resultados-ledger.jsonl.lock",
+    ],
+)
+def test_raw_outputs_anchor_and_lock_are_git_ignored(rel):
+    import subprocess
+
+    proc = subprocess.run(
+        ["git", "check-ignore", "-q", rel], cwd=ROOT, capture_output=True
+    )
+    assert proc.returncode == 0, f"{rel} is not git-ignored"
+
+
+@pytest.mark.parametrize(
+    "rel",
+    [
+        "teste-loop/aiops-114/resultados/heuristic.json",
+        "teste-loop/aiops-114/resultados/llm-113-r1-r1.json",
+        "teste-loop/aiops-114/resultados/summary.json",
+    ],
+)
+def test_result_summaries_stay_trackable(rel):
+    import subprocess
+
+    proc = subprocess.run(
+        ["git", "check-ignore", "-q", rel], cwd=ROOT, capture_output=True
+    )
+    assert proc.returncode == 1, f"{rel} should not be git-ignored"
