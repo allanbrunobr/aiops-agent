@@ -203,7 +203,8 @@ def _level(row: Row) -> str:
             if isinstance(obj, dict):
                 level = str(obj.get("level") or "")
         except (json.JSONDecodeError, TypeError):
-            pass
+            # Linha que não é JSON não tem nível no corpo: fica sem nível.
+            level = ""
     return level.upper()
 
 
@@ -611,8 +612,11 @@ def smoke_request(sc: Scenario, config) -> dict:
         )
         try:
             orch._generate_plan(report, skill, [])
-        except GlobalBudgetExceeded:
-            pass
+        except GlobalBudgetExceeded as exc:
+            # Parada ESPERADA: _CaptureOnly guarda o pedido e aborta antes de enviar.
+            print(
+                f"smoke: pedido de plano capturado sem enviar ({exc})", file=sys.stderr
+            )
     if cap.kwargs is None:
         raise RuntimeError("orchestrator did not build a plan request")
     kw = dict(cap.kwargs)
