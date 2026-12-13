@@ -720,7 +720,7 @@ class AgentOrchestrator:
         if not isinstance(data, dict) or not data.get("root_cause"):
             return self._diagnoser.heuristic_diagnosis(report)
         # AIOPS-P2 item 6: fault_family só vale no caminho heurístico.
-        return cast(dict, drop_llm_fault_family(data))
+        return drop_llm_fault_family(data)
 
     def _reflect_final(
         self,

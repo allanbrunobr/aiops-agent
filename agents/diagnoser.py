@@ -16,7 +16,7 @@ import json
 import logging
 import os
 import re
-from typing import Any, cast
+from typing import Any
 
 from agents.mitigator import drop_llm_fault_family
 from application.ports.llm_client import LLMClient
@@ -720,7 +720,7 @@ class DiagnosisAgent:
             # Tenta extrair campos manualmente
             return {"root_cause": json_str, "confidence": "medium", "evidence": []}
         # AIOPS-P2 item 6: fault_family só vale no caminho heurístico.
-        return cast("dict | None", drop_llm_fault_family(parsed))
+        return drop_llm_fault_family(parsed)
 
     # === Enhanced TAMO-inspired tool implementations ===
 

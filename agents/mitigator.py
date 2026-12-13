@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import re
 from datetime import datetime
+from typing import TypeVar, cast
 
 from application.ports.reporter import (
     HUMAN_APPROVAL_REQUESTED,
@@ -207,7 +208,10 @@ def _match_text(root_cause: str, affected: object) -> str:
     return text
 
 
-def drop_llm_fault_family(diagnosis: object) -> object:
+_T = TypeVar("_T")
+
+
+def drop_llm_fault_family(diagnosis: _T) -> _T:
     """Remove ``fault_family`` de um diagnóstico vindo do LLM (AIOPS-P2 item 6).
 
     ``select_pattern`` confia na família como dado estruturado da heurística.
@@ -215,7 +219,7 @@ def drop_llm_fault_family(diagnosis: object) -> object:
     modelo chama esta função antes de devolver o diagnóstico.
     """
     if isinstance(diagnosis, dict) and "fault_family" in diagnosis:
-        return {k: v for k, v in diagnosis.items() if k != "fault_family"}
+        return cast(_T, {k: v for k, v in diagnosis.items() if k != "fault_family"})
     return diagnosis
 
 
