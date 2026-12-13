@@ -621,6 +621,40 @@ class SlackNotifier:
             },
         ]
 
+    async def post_prediction_event(
+        self, event_type: str, data: dict, *, color: str
+    ) -> None:
+        """Evento de predição do app HTTP (AIOPS-P2 item 1).
+
+        Mesmo caminho dos outros envios: unfurl desligado, ``text`` escapado e
+        blocos com mrkdwn escapado/verbatim via ``_fit_blocks``.
+        """
+        blocks = self._build_prediction_blocks(data)
+        incident_id = data.get("incident_id", "unknown")
+        if self._dry_run:
+            log.info(
+                "slack.dry_run",
+                action="prediction_event",
+                event_type=event_type,
+                correlation_id=incident_id,
+                blocks=blocks,
+            )
+            return
+        if self._client is None:
+            return
+        await cast(AsyncWebClient, self._client).chat_postMessage(
+            unfurl_links=False,
+            unfurl_media=False,
+            channel=self._channel,
+            attachments=[{"color": color, "blocks": _fit_blocks(blocks)}],
+            text=_escape_slack(f"Prediction event: {event_type}"),
+        )
+        log.info(
+            "slack.prediction_sent",
+            event_type=event_type,
+            correlation_id=incident_id,
+        )
+
     async def _post_prediction_message(self, event: LifecycleEvent) -> None:
         """Envia mensagem Slack para eventos prediction.warning, alert e critical."""
         blocks = self._build_prediction_blocks(event.data)

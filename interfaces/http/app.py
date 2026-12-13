@@ -317,37 +317,9 @@ async def handle_prediction_event(
         slack_notifier: Instância de SlackNotifier configurada.
     """
     try:
-        blocks = slack_notifier._build_prediction_blocks(data)
-
-        client = getattr(slack_notifier, "_client", None)
-        dry_run = getattr(slack_notifier, "_dry_run", False)
-        channel = getattr(slack_notifier, "_channel", "#alerts")
-        incident_id = data.get("incident_id", "unknown")
-
-        if dry_run:
-            log.info(
-                "slack.dry_run",
-                action="prediction_event",
-                event_type=event_type,
-                correlation_id=incident_id,
-                blocks=blocks,
-            )
-            return
-
-        if client is None:
-            return
-
+        # AIOPS-P2 item 1: o envio fica no SlackNotifier (unfurl off, escape).
         color = "#ff0000" if event_type == "prediction.alert" else "#ffcc00"
-        await client.chat_postMessage(
-            channel=channel,
-            attachments=[{"color": color, "blocks": blocks}],
-            text=f"Prediction event: {event_type}",
-        )
-        log.info(
-            "slack.prediction_sent",
-            event_type=event_type,
-            correlation_id=incident_id,
-        )
+        await slack_notifier.post_prediction_event(event_type, data, color=color)
     except Exception:
         log.warning(
             "slack.prediction_event_error",
