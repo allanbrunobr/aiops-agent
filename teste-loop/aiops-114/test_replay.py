@@ -233,6 +233,14 @@ def test_corrupt_ledger_is_refused(tmp_path):
         _budget(tmp_path, _Inner(_SMALL))
 
 
+def test_corrupt_anchor_is_refused(tmp_path):
+    _budget(tmp_path, _Inner(_SMALL)).create_message()
+    replay.release_ledger_locks()
+    replay.anchor_path(tmp_path / "ledger.jsonl").write_text("x1")
+    with pytest.raises(replay.LedgerRefused, match="anchor"):
+        _budget(tmp_path, _Inner(_SMALL))
+
+
 def test_refuses_when_ledger_shrank(tmp_path):
     b = _budget(tmp_path, _Inner(_SMALL))
     b.create_message()
