@@ -86,7 +86,8 @@ def step_tracking(result: dict[str, Any], tracker: Any) -> str | None:
     # Descricao: root cause completo + evidencias
     description_parts = [f"Root Cause: {root_cause}", "", "Evidence:"]
     for ev in evidence:
-        description_parts.append(f"- {ev}")
+        # AIOPS-P2 item 9: uma linha por evidência, para a lista "- " valer.
+        description_parts.append(f"- {' '.join(str(ev).split())}")
     description = "\n".join(description_parts)
 
     try:
