@@ -113,7 +113,7 @@ serviço primário = `toy-billing`.
   diagnóstico de um tipo de falha desconhecido para a heurística.
 - Os logs também terão ruído normal (INFO de requisições OK) para não serem só
   a linha do erro.
-- Sem testes unitários na máquina de orquestração. Se precisar de suíte, vai pela fila de CI e o
+- Sem testes unitários na máquina de orquestração. Se precisar de suíte, vai pela fila de testes local e o
   script do job será mostrado antes, para aprovação.
 
 ## ADENDO 1 — mudança de arquitetura (16:3x -03, ANTES de qualquer disparo)

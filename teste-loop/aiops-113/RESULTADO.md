@@ -150,7 +150,7 @@ está em `agent-server.log`.
   permite. Nada mais no toy foi tocado.
 - **D8. [CORRIGIDO na errata E1] Testes do autor não rodaram aqui** (sem pytest no Python do sistema, sem
   instalar nada). O autor registrou 13/13 no runner mínimo dele. A suíte do repo
-  (`test_docs_consistency`, `test_silent_failures`) fica para a fila de CI. Conferi à
+  (`test_docs_consistency`, `test_silent_failures`) fica para a fila de testes local. Conferi à
   mão: nenhum `except: pass` em `.py` novo (não criei `.py` no repo) e nenhum
   "uvicorn" seguido de host:porta nos `.md`.
 - **D9. Python 3.11 na imagem do agente** (desvio já aceito).

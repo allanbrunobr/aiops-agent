@@ -111,7 +111,7 @@ Regressão:
 
 Fluxo TDD: escrevo os testes, rodo e vejo falhar (com o modo leve da máquina de orquestração, só os
 arquivos novos, se o venv tiver pytest), implemento e vejo passar. A suíte
-inteira fica para a fila de CI (supervisor).
+inteira fica para a fila de testes local (supervisor).
 
 ## Critério de pronto
 - P1-P3 e as variantes passam: causa da família e serviço certo.

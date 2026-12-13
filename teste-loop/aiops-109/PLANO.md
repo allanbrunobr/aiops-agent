@@ -137,7 +137,7 @@ de timeout do deadlock e mediria a mesma coisa.
 - Testes unitários sem rede em `teste-loop/aiops-109/toy/test_toy_service.py`:
   provam que cada bug produz o defeito (deadlock com timeout curto, amplificação
   de chamadas por retry, `EMFILE` com limite baixo) e o formato das linhas, sem
-  Loki (push desligado). Não rodo suíte na máquina de orquestração: vai pela fila de CI, pelo supervisor.
+  Loki (push desligado). Não rodo suíte na máquina de orquestração: vai pela fila de testes local, pelo supervisor.
 
 ## Execução (ordem)
 1. Commit deste PLANO.md (antes de qualquer container).

@@ -164,7 +164,7 @@ em `agent-server.log`.
 - **D6. Testes:** os 8 testes rodaram na máquina de orquestração chamando as funções `test_*` direto
   (sem pytest no python do sistema; não instalei nada). 8/8 PASS, ~2 s. A suíte do
   repo (`test_docs_consistency`, `test_silent_failures`) não rodou: fica para a
-  fila de CI. Conferi à mão: sem `except …: pass` e sem uvicorn seguido de
+  fila de testes local. Conferi à mão: sem `except …: pass` e sem uvicorn seguido de
   host:porta nos `.md`. `ruff format --check` (0.17.5) e `ruff check` limpos.
 - **D7. Python 3.11 na imagem do agente** (desvio já aceito).
 

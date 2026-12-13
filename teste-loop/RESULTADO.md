@@ -101,5 +101,5 @@ telemetria real.
    (c) parar aqui (o PoC so prova o encanamento).
    **Recomendada: (b)**, porque prova diagnostico de telemetria nunca vista, e nao
    so casamento de palavra-chave num cenario conhecido.
-2. Testes unitarios dos arquivos tocados: rodar pela fila de CI (`ci-slot.sh`) ou
-   instalar pytest no venv local? **Recomendada: fila de CI**, quando voce pedir.
+2. Testes unitarios dos arquivos tocados: rodar pela fila de testes local (`ci-slot.sh`) ou
+   instalar pytest no venv local? **Recomendada: fila de testes local**, quando voce pedir.

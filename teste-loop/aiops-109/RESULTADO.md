@@ -73,7 +73,7 @@ bug.
   do erro é o `str(OSError)` do Python.
 - **D4. Testes unitários escritos, mas não executados por mim.** São 9 testes,
   sem rede, em `teste-loop/aiops-109/toy/test_toy_service.py`. Só fiz
-  `py_compile` na máquina de orquestração. A suíte fica para a fila de CI, pelo supervisor (ordem:
+  `py_compile` na máquina de orquestração. A suíte fica para a fila de testes local, pelo supervisor (ordem:
   "não rode você").
 - **D5. Mesmos desvios aceitos do AIOPS-108:**
   - Python 3.11 na imagem;
@@ -117,7 +117,7 @@ bug.
 - Staging em /tmp removido. Nenhuma imagem baixada, nada instalado, nenhum push
   ou PR.
 
-## Errata pós-execução (job da fila de CI em `f797d84`)
+## Errata pós-execução (job da fila de testes local em `f797d84`)
 Seção acrescentada depois do commit `ea76165`. O texto acima **não foi reescrito**.
 
 ### E1. PLANO.md: mudança só de forma (original em `8c87f93`)

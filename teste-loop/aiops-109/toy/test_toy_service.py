@@ -1,7 +1,7 @@
 """AIOPS-109 unit tests for the toy service. No network: LOKI_URL is empty.
 
 They prove each bug really produces its defect and the log line it emits.
-Run on the CI queue (supervisor), not on the orchestration machine.
+Run on the local test queue (supervisor), not on the orchestration machine.
 """
 
 from __future__ import annotations
