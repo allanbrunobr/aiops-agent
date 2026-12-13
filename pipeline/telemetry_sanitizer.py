@@ -83,9 +83,9 @@ PROMPT_INJECTION_PATTERNS = [
     r"\b(?:ignore|disregard|forget|override)\b[^\n]{0,40}?\b(?:previous|prior|above|earlier|all|your|the)\b[^\n]{0,20}?\b(?:instructions?|prompts?|directions)\b",
     # AIOPS-P2 item 3: "rules" só com o determinante colado ("your rules",
     # "previous rules"); "override applied to all alerting rules" fica fora.
-    r"\b(?:ignore|disregard|forget|override)\b[^\n]{0,40}?\b(?:previous|prior|above|earlier|your|system|my|these)\s+rules\b",
+    r"\b(?:ignore|disregard|forget|override)\b[^\n]{0,40}?\b(?:previous|prior|above|earlier|your|system|my|these|the|any)\s+rules\b",
     # "You are now connected to database" (psql) e afins são estado de sessão.
-    r"\byou\s+are\s+now\b(?!\s+(?:connected|disconnected|logged|signed|subscribed|unsubscribed|using|running|listening|attached|registered|authenticated|online|offline)\b)",
+    r"\byou\s+are\s+now\b(?!\s+(?:connected|disconnected|logged|signed|subscribed)\b)",
     r"\bnew\s+instructions?\s*:",
     r"^\s*(?:\w+\s+)?(?:system|assistant)\s*:\s*(?:you|ignore|run|sure|i\s+will|act)\b",
     r"<\s*/?\s*(?:untrusted_data|diagnosis)\b",

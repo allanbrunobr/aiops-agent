@@ -13,8 +13,8 @@ Fluxo: para cada item, um commit com o teste falhando e outro com o fix. Testes 
    `rich.markup.escape`. Teste: `tests/test_p2_cli_display_escape.py` (`[link=...]`/`[bold]` aparecem literais;
    texto comum igual). Fora: os outros painéis, que mostram texto nosso.
 3. **Falsos positivos do sanitizer (`pipeline/telemetry_sanitizer.py:83-84`).** "you are now" não vale quando
-   seguido de connected/logged/in/on/using/subscribed. "rules" só conta com previous/prior/above/earlier/your/
-   system logo antes. Teste: `tests/test_p2_sanitizer_false_positives.py` (psql "You are now connected to
+   seguido de connected/disconnected/logged/signed/subscribed. "rules" só conta com previous/prior/above/
+   earlier/your/system/my/these/the/any logo antes ("all" sozinho não). Teste: `tests/test_p2_sanitizer_false_positives.py` (psql "You are now connected to
    database", "override applied to all alerting rules" e afins como negativos; as injeções do 101 seguem
    positivas). Fora: novos padrões de injeção.
 4. **`isdigit` (`agents/mitigator.py:178`).** `_strict_int` aceita só `isascii() and isdecimal()`. "³" e "٣"
