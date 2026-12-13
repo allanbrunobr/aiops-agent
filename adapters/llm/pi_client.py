@@ -160,6 +160,8 @@ class PiLLMClient:
         self._runner: Runner = runner or _subprocess_runner
         self.records: list[dict[str, Any]] = []
         self.errors: list[str] = []
+        #: stdout/stderr brutos da última chamada (auditoria de cobrança).
+        self.last_raw: dict[str, Any] | None = None
         self.hard_stop_reason: str | None = None
 
     # -- entrada ---------------------------------------------------------
@@ -309,6 +311,11 @@ class PiLLMClient:
             except subprocess.TimeoutExpired as exc:
                 raise PiCallError(f"pi timed out after {self.timeout_s}s") from exc
         duration = time.monotonic() - start
+        self.last_raw = {
+            "stdout": run.stdout,
+            "stderr": run.stderr,
+            "returncode": run.returncode,
+        }
 
         message, retry_error = self._parse(run.stdout)
         self._check_hard_stops(model, run, message, retry_error)
