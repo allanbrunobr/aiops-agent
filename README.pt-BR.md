@@ -22,6 +22,28 @@ A implementação é fundamentada em sete artigos acadêmicos de AIOps (2024–2
 
 <sub>Dashboard de demonstração (`python interfaces/demo/server.py`) em velocidade acelerada: score de risco, previsão de deriva da latência e logs enquanto o incidente evolui.</sub>
 
+## Recursos em ação
+
+Saída real de terminal de recursos recentes, gravada por [`scripts/record_feature_gifs.py`](scripts/record_feature_gifs.py) (reproduzível: `.venv/bin/python scripts/record_feature_gifs.py`; precisa do [`agg`](https://github.com/asciinema/agg)). Saídas longas são trechos; `[... omitted ...]` marca cada corte.
+
+![Monitor contínuo: ticks com score, ETA e saturação até a primeira escalada](docs/screenshots/continuous-monitor.gif)
+
+<sub>**Monitor contínuo** (`python main.py --monitor --source csv://… --no-llm`): ticks sem tokens (score, ETA, saturação) até a primeira escalada. A proposta é simulada e exige aprovação humana (exit 3).</sub>
+
+![Correlação multimétrica: score de risco com e sem o sinal de Spearman](docs/screenshots/multimetric-correlation.gif)
+
+<sub>**Correlação multimétrica** (MM1, opt-in via `monitor.correlation_enabled`): score com o recurso desligado e ligado, mais a força de Spearman das métricas que sobem juntas. Executado direto pelo `ContinuousMonitor` com o perfil padrão; a CLI `--monitor` ainda não expõe essa flag.</sub>
+
+![Diagnóstico V1: causa raiz, verificação de segurança e postmortem](docs/screenshots/v1-diagnosis.gif)
+
+<sub>**Diagnóstico V1** (`python main.py --no-llm --no-rag --output-format json`): causa raiz, veredito de segurança (precisa de revisão) e postmortem, sem LLM.</sub>
+
+![Feedback humano: aprovar ou rejeitar uma mitigação muda o score da habilidade](docs/screenshots/feedback-loop.gif)
+
+<sub>**Feedback humano** (`--feedback-skill … --feedback-decision approved|rejected`): a decisão do revisor move o score de utilidade da habilidade (executado contra uma cópia do banco de memória).</sub>
+
+> A documentação está em inglês. Comentários de código, docstrings e o modo narrativo da demo (`/demo/story`) estão em português.
+
 ---
 
 ## Sumário
@@ -31,6 +53,7 @@ A implementação é fundamentada em sete artigos acadêmicos de AIOps (2024–2
 - [Arquitetura](#arquitetura)
 - [Início rápido](#início-rápido)
 - [Uso da CLI](#uso-da-cli)
+- [Vigia Barato — monitoramento contínuo](#vigia-barato--monitoramento-contínuo)
 - [Dashboard de demonstração](#dashboard-de-demonstração)
 - [Notificações no Slack](#notificações-no-slack)
 - [Configuração](#configuração)
@@ -57,6 +80,9 @@ A implementação é fundamentada em sete artigos acadêmicos de AIOps (2024–2
 - **Camadas de segurança**: sanitização contra payloads adversariais, cálculo de *blast radius*, checagem de versão/CVE e *Transactional No-Regression* (TNR). A verificação TNR é **simulada** neste protótipo — nenhuma ação é executada em infraestrutura real (ver `SECURITY.md`): o snapshot pré-ação é derivado da telemetria do incidente, o pós-ação é uma projeção determinística declarada do efeito da ação, e relatórios/eventos de auditoria carregam `verification_mode: "simulated"` para que simulação nunca seja apresentada como validação real.
 - **Detecção preditiva**: score de risco e ETA de degradação antes do incidente.
 - **Interfaces**: CLI, dashboard web em tempo real (WebSocket), servidor MCP (stdio/SSE), API A2A e normalizadores de webhook (Grafana, PagerDuty, Databricks).
+- **Estado terminal honesto**: `RESOLVED` com `success=true` só quando o TNR foi *medido* ou a ação é somente leitura e aprovada automaticamente pela política; caso contrário, a execução termina em `AWAITING_APPROVAL` com exit `3` (ver [Estado terminal](#estado-terminal-resolved-vs-awaiting_approval)).
+- **Feedback humano**: o veredito aprovado/rejeitado de um operador sobre uma mitigação volta para o ranking das habilidades (ver [Feedback humano sobre mitigações](#feedback-humano-sobre-mitigações)).
+- **Autotelemetria do agente**: chamadas ao LLM, tokens, latência e escaladas são contados pelo próprio agente (ver [Autotelemetria do agente](#autotelemetria-do-agente)).
 - **Notificações** progressivas no Slack (Block Kit) e criação opcional de issues no Jira.
 - **Aceleração opcional em Rust** (PyO3) para os estágios críticos, com fallback automático para Python.
 
@@ -213,32 +239,74 @@ python main.py [opções]
 |--------|-------------|
 | `0` | Pipeline concluído sem regressão e sem ação aguardando aprovação. Sem medição de saúde pós-ação, o TNR fica `not_verified`, não sucesso |
 | `1` | Argumento inválido, ou erro irrecuperável em algum estágio |
-| `2` | Regressão detectada pelo TNR (saúde pós-ação medida pior que a pré-ação) |
-| `3` | `AWAITING_APPROVAL`: há uma proposta não verificada ou a política exige revisão humana |
+| `2` | TNR `regression`, `rollback_complete` ou `error` (saúde pós-ação pior, rollback feito ou medição não confiável) |
+| `3` | Ação aguardando aprovação humana: bloqueada/`NEEDS_REVIEW` pela camada de segurança, ou proposta mas não verificada |
 
-`RESOLVED` significa que não há ação pendente: não houve incidente, o TNR mediu sucesso ou a política aprovou automaticamente uma ação de leitura. TNR simulado não comprova uma correção. Uma regressão ou falha de verificação termina em `FAILED`. Veja a [matriz de estados e códigos](docs/exit-codes.md).
+Precedência: **2 > 3 > 0** (regressão vence aprovação). Matriz completa: [`docs/exit-codes.md`](docs/exit-codes.md).
 
-### Vigia Barato: monitoramento contínuo
+### Estado terminal: `RESOLVED` vs `AWAITING_APPROVAL`
 
-O vigia acompanha métricas sem chamar o LLM a cada amostra. Quando prevê saturação, aciona o diagnóstico V1 e propõe uma mitigação; não executa mudanças na infraestrutura. Para reproduzir a demo HPA ou monitorar um CSV próprio:
+O estado final da execução é classificado por uma função pura (`domain/terminal_state.py::classify_terminal`, rótulos em `interfaces/cli/exit_codes.py`):
 
-```bash
-python scripts/run_continuous_demo.py --seed 42
-python main.py --monitor --source csv://path/to/metrics.csv --ticks 5 --no-llm
-```
+| Estado | `success` | Quando |
+|--------|-----------|--------|
+| `RESOLVED` | `true` | O TNR foi **medido** (`verification_mode` `real`/`measured`) e teve sucesso; ou a ação proposta é somente leitura e aprovada automaticamente pela política (`APPROVED`: sem aprovação humana exigida + risco LOW + allowlist); ou nenhuma ação foi proposta |
+| `AWAITING_APPROVAL` | `false` | Uma ação foi proposta mas não verificada por medição (`not_verified`, ou TNR `simulated`), ou o veredito de segurança é `NEEDS_REVIEW` → exit `3` |
+| `FAILED` | `false` | TNR `regression`, `rollback_complete` ou `error` → exit `2` |
 
-No modo `--monitor`, `0` indica que não houve escalada; `3`, que houve uma proposta para revisão; `1`, erro. Consulte o [guia de fontes e perfis](docs/continuous-monitor.md) e os [limites do backtest](docs/vigia-barato-backtest.md).
+Nunca há `RESOLVED` + `success=true` com TNR não verificado e ação pendente. Como o TNR é simulado neste protótipo, o cenário padrão termina em `AWAITING_APPROVAL` com exit `3` — esse é o resultado honesto, não uma falha da execução. Matriz e justificativa: [`docs/exit-codes.md`](docs/exit-codes.md).
 
 ### Feedback humano sobre mitigações
 
-Registre a avaliação de uma habilidade existente, sem executar novamente o pipeline:
+Um operador pode registrar se uma mitigação (uma habilidade) foi útil. O veredito (`approved`/`rejected`) é gravado numa tabela `mitigation_feedback` e entra no score dessa habilidade (`rag/memory.py::record_mitigation_feedback`, EMA com α=0.3), de modo que influencia o ranking ao longo do tempo.
 
 ```bash
 python main.py --feedback-skill seed-connection-pool \
-  --feedback-incident INC-123 --feedback-decision rejected
+               --feedback-incident INC-123 \
+               --feedback-decision rejected \
+               --reviewer alice --reason "did not help"   # --reviewer tem padrão 'operator'; --reason é opcional
 ```
 
-`approved` e `rejected` atualizam a pontuação de utilidade para o próximo diagnóstico. Esse feedback não aprova a execução nem substitui uma medição de saúde. Veja [como a decisão afeta o ranking](docs/human-feedback-loop.md).
+As três flags `--feedback-*` andam juntas (senão, exit `1`). Esse modo não executa o pipeline; imprime o novo score e sai com `0` (habilidade desconhecida: exit `1`). **Escopo honesto:** o feedback é um sinal de *utilidade percebida*. Ele não substitui o TNR medido, um único veredito desloca um score sem fixá-lo, e `--reason` é só texto de auditoria (não validado). Detalhes: [`docs/human-feedback-loop.md`](docs/human-feedback-loop.md).
+
+---
+
+## Vigia Barato — monitoramento contínuo
+
+Modo `--monitor`: uma camada **barata** (zero token, sem LLM) vigia séries de métricas tick a tick (EWMA + tendência + ETA até saturação). Só quando prevê saturação ela **escala** para a camada **profunda** (diagnóstico V1, o mesmo Blueprint Engine). Guia completo: [`docs/continuous-monitor.md`](docs/continuous-monitor.md).
+
+```bash
+# Replay de um CSV (relógio simulado, sem espera real); 5 ticks
+python main.py --monitor --source csv://path/to/metrics.csv --ticks 5 --no-llm
+
+# Prometheus (relógio e sleep reais; roda até Ctrl+C se não houver --ticks)
+python main.py --monitor --source prometheus://localhost:9090 --interval 60 --no-llm
+
+# Demo ponta a ponta sobre o cenário HPA (gera o CSV em diretório temporário)
+python scripts/run_continuous_demo.py
+```
+
+| Flag | Descrição | Padrão |
+|------|-----------|--------|
+| `--monitor` | Ativa o modo (exclusivo: não combina com `--scenario`, `--data-source databricks`, `--tracker`) | off |
+| `--source URL` | Obrigatória: `csv://<arquivo>` ou `prometheus://<url>` | — |
+| `--interval SEGUNDOS` | Intervalo entre ticks (> 0) | `60` |
+| `--ticks N` | Roda N ticks e sai | sem limite |
+| `--monitor-service NOME` | Serviço informado na escalada | `hpa-demo` |
+
+**Exit codes do `--monitor`:** `0` sem escalada · `1` argumentos/fonte inválidos ou falha · `3` houve escalada (aprovação humana obrigatória).
+
+**Governança da escalada (EG1).** A deduplicação "um incidente aberto → um diagnóstico" do `EscalationHook` pode ser **persistida entre restarts**, mas é *opt-in*: só com `state_path` (`EscalationHook(..., state_path=...)`); sem ele tudo segue em memória. Não há flag de CLI para isso. O monitor expõe ainda um *self-health* (`ContinuousMonitor.health`: ticks processados, escaladas, última escalada, estado da fonte `OK`/`FAIL` e falhas consecutivas), registrado em log. É governança do próprio vigia, não alta disponibilidade. Código: `pipeline/continuous_monitor.py`.
+
+**Checagem com carga observada (AL1).** O backtest sintético é circular (calibrado e medido no mesmo gerador). Para *esta* checagem a circularidade foi quebrada: `scripts/observed_workload.py` sobe um subprocesso "leaker" com teto (≤ 250 MB, ≤ 90 s), mede a RSS **real** dele via `ps -o rss=` (número do SO, não da nossa fórmula) e reproduz o CSV no `ContinuousMonitor`.
+
+```bash
+python -m scripts.observed_workload --output-dir /tmp/obs
+```
+
+**Rótulo honesto:** é um *experimento controlado observado* — 1 métrica (RSS), 1 rampa, 1 máquina de dev — e **não** é recall/precision de produção nem valida o monitor em carga real de serviços. Lead times observados nas medições registradas: ≈ 20 s (150 MB em 30 s) e ≈ 53 s (200 MB em 60 s); variam por máquina. Detalhes e limites: [`docs/vigia-barato-backtest.md`](docs/vigia-barato-backtest.md#checagem-independente-carga-observada).
+
+**Escopo honesto.** É uma prova de conceito: os dados são simulados, o fluxo é fail-closed, o monitor **nunca executa infraestrutura** — só propõe (verificação TNR sempre `simulated`) e toda ação exige aprovação humana. Não há alegação de operação em produção 24/7. Recall/precision/lead time medidos estão em [`docs/vigia-barato-backtest.md`](docs/vigia-barato-backtest.md), com os limites (ex.: o HPA não é detectado em todas as seeds).
 
 ---
 
@@ -255,6 +323,14 @@ python interfaces/demo/server.py --port 8080
 Acesse em **http://localhost:47891/demo/**.
 
 > Use o interpretador do virtualenv (`.venv/bin/python`). Se o Python do sistema for usado, dependências como `structlog` podem faltar. Nesse caso, o log exibe `SlackNotifier init falhou` e o pipeline da demo pode ficar incompleto.
+
+**Padrões de segurança:** a demo escuta em `127.0.0.1`. Os endpoints de mutação
+(`start`/`stop`/`reset`/`compare`/`speed`) ficam abertos no modo dev; defina
+`AIOPS_DEMO_TOKEN` para exigir o header `X-Demo-Token` neles (recomendado
+antes de expor o servidor além do localhost). As notificações Slack são
+**dry-run por padrão** — o envio real exige `SLACK_BOT_TOKEN` e o opt-in
+explícito `AIOPS_DEMO_SLACK_REAL=1`. O servidor de webhook segue o mesmo
+padrão de opt-in via `AIOPS_WEBHOOK_SLACK_REAL=1`.
 
 ### Cenários
 
@@ -321,7 +397,23 @@ Para configurar um Slack App real, consulte [`infra/SLACK-SETUP.md`](infra/SLACK
 
 ### Variáveis de ambiente
 
-A CLI, a demo e o servidor de webhook local carregam `.env.local` e depois `.env` da raiz do repositório (`config/env.py`). Variáveis já definidas no processo prevalecem, e `.env.local` prevalece sobre `.env`. Copie [`.env.example`](.env.example).
+A CLI, a demo e o servidor de webhook local carregam `.env.local` e depois `.env` da raiz do repositório (`config/env.py`). Variáveis já definidas no processo prevalecem, e `.env.local` prevalece sobre `.env`. Copie [`.env.example`](.env.example). O segredo HMAC do OAuth, quando definido, é `AIOPS_MCP__OAUTH__JWT_SECRET` e precisa ter pelo menos 32 bytes.
+
+Autenticação do MCP e do A2A (`mcp.auth_method` em `config/defaults.yaml`):
+
+- `oauth21`: Bearer JWT emitido pelo servidor de autorização embutido via fluxo authorization-code com PKCE — `POST /auth/authorize` (client id, scopes, `code_challenge`, `audience`) devolve um code de uso único; `POST /auth/token` (code + `code_verifier`) devolve o token. Os tokens carregam `iss` e `aud` igual a `mcp` ou `a2a`; a outra superfície os rejeita. Assinatura HS256, ou RS256 quando `private_key_path`/`public_key_path` estão configurados (o endpoint JWKS publica a chave em uso).
+- `header` (padrão): `X-Client-Id` **e** `X-Client-Secret` são obrigatórios e comparados em tempo constante. Os clientes de fábrica têm `secret` vazio, então nada autentica até você definir um (YAML ou `AIOPS_MCP__OAUTH__ALLOWED_CLIENTS`).
+- `federated`: Bearer JWT dos emissores OIDC listados em `trusted_issuers`; `kid` desconhecido é rejeitado após um único refresh do JWKS.
+
+No transporte SSE, `POST /mcp/messages` só aceita mensagens do principal que abriu a sessão; outro cliente autenticado recebe `404`, como se a sessão não existisse.
+
+Compile a extensão Rust opcional com o mesmo interpretador usado para rodar os testes:
+
+```bash
+maturin build --release --interpreter .venv/bin/python --manifest-path rust/Cargo.toml
+```
+
+`tests/rust` é pulado quando `_aiops_rust` não está instalado. O `uv.lock` registra as dependências resolvidas; use `uv sync --frozen` para reproduzi-las.
 
 | Variável | Uso | Obrigatória |
 |----------|-----|-------------|
@@ -332,16 +424,6 @@ A CLI, a demo e o servidor de webhook local carregam `.env.local` e depois `.env
 | `GRAFANA_WEBHOOK_TOKEN` | Autenticação do webhook Grafana | Não |
 | `DATABRICKS_HOST` / `DATABRICKS_TOKEN` / `DATABRICKS_WAREHOUSE_ID` | `--data-source databricks` | Apenas com Databricks |
 | `JIRA_URL` / `JIRA_EMAIL` / `JIRA_API_TOKEN` / `JIRA_PROJECT_KEY` | `--tracker jira` | Apenas com Jira |
-
-O segredo HMAC do OAuth, quando definido, é `AIOPS_MCP__OAUTH__JWT_SECRET` e precisa ter pelo menos 32 bytes.
-
-Autenticação do MCP e do A2A (`mcp.auth_method` em `config/defaults.yaml`):
-
-- `oauth21`: Bearer JWT emitido pelo servidor de autorização embutido via fluxo authorization-code com PKCE — `POST /auth/authorize` (client id, scopes, `code_challenge`, `audience`) devolve um code de uso único; `POST /auth/token` (code + `code_verifier`) devolve o token. Os tokens carregam `iss` e `aud` igual a `mcp` ou `a2a`; a outra superfície os rejeita. Assinatura HS256, ou RS256 quando `private_key_path`/`public_key_path` estão configurados (o endpoint JWKS publica a chave em uso).
-- `header` (padrão): `X-Client-Id` **e** `X-Client-Secret` são obrigatórios e comparados em tempo constante. Os clientes de fábrica têm `secret` vazio, então nada autentica até você definir um (YAML ou `AIOPS_MCP__OAUTH__ALLOWED_CLIENTS`).
-- `federated`: Bearer JWT dos emissores OIDC listados em `trusted_issuers`; `kid` desconhecido é rejeitado após um único refresh do JWKS.
-
-No transporte SSE, `POST /mcp/messages` só aceita mensagens do principal que abriu a sessão; outro cliente autenticado recebe `404`, como se a sessão não existisse.
 
 > Nunca versione arquivos `.env*` com credenciais reais. O `.gitignore` já exclui esses arquivos.
 
@@ -375,7 +457,13 @@ App HTTP (health, A2A, servidor OAuth e, com `mcp.enabled: true` e `transport: s
 python -m interfaces.http                      # --host, --port, --config
 ```
 
-O A2A exige Bearer JWT, e o servidor OAuth só é montado com chave de assinatura configurada (veja o [`SECURITY.md`](SECURITY.md)). O MCP via SSE vem desligado; quando ligado, o `auth_method` padrão é `header`. As rotas de conhecimento exigem o escopo `aiops:knowledge`, e as de administração, `aiops:admin`. Com esse último escopo, `GET /metrics` retorna as métricas do agente em texto Prometheus, e `GET /api/v1/metrics/agent` retorna JSON. São contadores do processo HTTP (diagnóstico A2A e MCP); reiniciar o processo zera os valores. As rotas de accuracy e histórico de pipelines não são montadas.
+O A2A exige Bearer JWT, e o servidor OAuth só é montado com chave de assinatura configurada (veja o [`SECURITY.md`](SECURITY.md)). O MCP via SSE vem desligado; quando ligado, o `auth_method` padrão é `header`. As rotas de conhecimento exigem o escopo `aiops:knowledge`, e as de administração e as métricas do agente, `aiops:admin`. As rotas de accuracy e histórico de pipelines não são montadas.
+
+### Autotelemetria do agente
+
+O `AgentTelemetry` (`core/agent_telemetry.py`) conta a atividade do próprio agente: chamadas ao LLM, tokens de entrada/saída, latência (p50/p90/p99) e escaladas. O app HTTP compartilha um único coletor com os pipelines de diagnóstico do A2A e do MCP. `GET /metrics` retorna texto Prometheus; `GET /api/v1/metrics/agent` retorna JSON. Os dois exigem um bearer JWT com `aiops:admin`.
+
+> **Escopo honesto:** são contadores em memória de um processo (zerados ao reiniciar), úteis para ver quanto o agente custa — não um backend de monitoramento. Execuções da CLI, workers de webhook separados e escaladas do monitor em outros processos não entram nesses contadores. A contagem de tokens depende de a resposta trazer `usage`; chamadas sem usage ainda contam em chamadas e latência.
 
 ---
 
@@ -407,7 +495,7 @@ Marcadores disponíveis: `unit`, `integration`, `snapshot` e `slow`, definidos e
 
 Os testes em `tests/rust/` exigem a [extensão Rust](#extensão-rust-opcional) compilada. Sem ela, rode `python -m pytest tests/ --ignore=tests/rust`. O benchmark de desempenho só passa com o build `--release`.
 
-O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) verifica lint e tipos, testes unitários, integração e snapshots, RAG real e a extensão Rust (formatação, Clippy, testes e paridade com Python). O job de segurança verifica dependências com pip-audit e cargo audit e analisa o Python com Bandit. O job de RAG real baixa e armazena os modelos de embeddings em cache; não precisa de chave de LLM. Use `uv sync --frozen` para reproduzir as versões de `uv.lock`.
+O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) verifica lint e tipos, testes unitários, integração e snapshots, RAG real e a extensão Rust (formatação, Clippy, testes e paridade com Python). O job de segurança verifica dependências com pip-audit e cargo audit e analisa o Python com Bandit. O job de RAG real baixa e armazena os modelos de embeddings em cache; não precisa de chave de LLM.
 
 Para reproduzir o CI localmente:
 
@@ -509,6 +597,10 @@ Os papers são citados pelo título em [`docs/index.md`](docs/index.md). Os PDFs
 | [`docs/index.md`](docs/index.md) | Índice geral da documentação |
 | [`docs/architecture.md`](docs/architecture.md) | Decisões de arquitetura, máquina de estados e camadas de segurança |
 | [`docs/development-guide.md`](docs/development-guide.md) | Ambiente de desenvolvimento e convenções |
+| [`docs/exit-codes.md`](docs/exit-codes.md) | Estado terminal (`RESOLVED`/`AWAITING_APPROVAL`/`FAILED`) e matriz TNR × código de saída |
+| [`docs/human-feedback-loop.md`](docs/human-feedback-loop.md) | Feedback humano sobre mitigações (FB1) |
+| [`docs/continuous-monitor.md`](docs/continuous-monitor.md) | Guia do Vigia Barato |
+| [`docs/vigia-barato-backtest.md`](docs/vigia-barato-backtest.md) | Backtest sintético e checagem independente com carga observada (AL1) |
 | [`docs/adr/`](docs/adr/) | Architecture Decision Records |
 | [`infra/README.md`](infra/README.md) | Ambiente local com Docker (Grafana, Prometheus, Slack mock) |
 | [`infra/SLACK-SETUP.md`](infra/SLACK-SETUP.md) | Configuração de um Slack App real |
