@@ -20,7 +20,8 @@ Paradas duras (``PiHardStop``, subclasse de ``LLMBudgetExceeded`` para o
 orchestrator re-levantar em vez de cair na heurística): resposta de outro
 provider ou modelo, custo real informado (``usage.cost.total > 0``) ou texto
 de cobrança (``billing``) do provider. Depois da primeira, o cliente fica
-travado e não chama mais o pi.
+travado e não chama mais o pi. O opt-in de créditos extras da extensão
+(``PI_CLAUDE_CODE_ALLOW_USAGE_CREDITS``) também é removido do ambiente do filho.
 """
 
 from __future__ import annotations
@@ -105,8 +106,16 @@ def _int(value: Any) -> int:
     return value if isinstance(value, int) and not isinstance(value, bool) else 0
 
 
+#: Opt-in da extensão claude-code para cobrar créditos extras: nunca repassado.
+_DROP_ENV = ("PI_CLAUDE_CODE_ALLOW_USAGE_CREDITS",)
+
+
 def _child_env() -> dict[str, str]:
-    return {k: v for k, v in os.environ.items() if not k.startswith("ANTHROPIC_")}
+    return {
+        k: v
+        for k, v in os.environ.items()
+        if not k.startswith("ANTHROPIC_") and k not in _DROP_ENV
+    }
 
 
 class PiLLMClient:
@@ -129,6 +138,7 @@ class PiLLMClient:
         self.timeout_s = timeout_s
         self._runner: Runner = runner or _subprocess_runner
         self.records: list[dict[str, Any]] = []
+        self.errors: list[str] = []
         self.hard_stop_reason: str | None = None
 
     # -- entrada ---------------------------------------------------------
@@ -202,7 +212,53 @@ class PiLLMClient:
                     retry_error = None
         return last, retry_error
 
+    def _check_hard_stops(
+        self, model: str, run: PiRunResult, message: dict | None, retry_error: Any
+    ) -> None:
+        """Cobrança ou troca de provider/modelo: trava o cliente e aborta o run."""
+        error_text = str((message or {}).get("errorMessage") or "")
+        if _BILLING_MARK in (run.stderr + error_text + str(retry_error)).lower():
+            raise self._stop(
+                f"billing message from provider: {error_text or run.stderr}"[:500]
+            )
+        if message is None:
+            return
+        got_provider = str(message.get("provider") or "")
+        got_model = str(message.get("model") or "")
+        if got_provider != self.provider:
+            raise self._stop(f"unexpected provider {got_provider!r}")
+        if got_model != model:
+            raise self._stop(f"unexpected model {got_model!r}")
+        cost = (message.get("usage") or {}).get("cost") or {}
+        cost_total = cost.get("total") if isinstance(cost, dict) else None
+        if isinstance(cost_total, (int, float)) and cost_total > 0:
+            raise self._stop(f"real cost reported: {cost_total}")
+
+    @staticmethod
+    def _check_call_errors(
+        run: PiRunResult, message: dict | None, retry_error: Any
+    ) -> dict:
+        """Falhas comuns (o orchestrator cai na heurística; a rodada é inválida)."""
+        if run.returncode != 0:
+            raise PiCallError(f"pi exited {run.returncode}: {run.stderr[-500:]}")
+        if retry_error is not None:
+            raise PiCallError(f"provider retry failed: {retry_error}")
+        if message is None:
+            raise PiCallError("pi produced no assistant message")
+        stop = str(message.get("stopReason") or "")
+        if stop in ("error", "aborted"):
+            error_text = str(message.get("errorMessage") or "")
+            raise PiCallError(f"provider stop {stop}: {error_text[:500]}")
+        return message
+
     def create_message(self, **kwargs: Any) -> Any:
+        try:
+            return self._create_message(**kwargs)
+        except PiCallError as exc:
+            self.errors.append(str(exc))
+            raise
+
+    def _create_message(self, **kwargs: Any) -> Any:
         if self.hard_stop_reason:
             raise PiHardStop(f"client latched: {self.hard_stop_reason}")
         if kwargs.get("tools"):
@@ -211,7 +267,7 @@ class PiLLMClient:
         if not model:
             raise ValueError("model is required")
         if self.model and model != self.model:
-            raise ValueError(f"model {model!r} differs from pinned {self.model!r}")
+            raise self._stop(f"model {model!r} differs from pinned {self.model!r}")
         prompt = self._prompt_of(kwargs.get("messages"))
         system = kwargs.get("system")
 
@@ -227,32 +283,9 @@ class PiLLMClient:
         duration = time.monotonic() - start
 
         message, retry_error = self._parse(run.stdout)
-        error_text = str((message or {}).get("errorMessage") or "")
-        if _BILLING_MARK in (run.stderr + error_text + str(retry_error)).lower():
-            raise self._stop(
-                f"billing message from provider: {error_text or run.stderr}"[:500]
-            )
-        if message is not None:
-            got_provider = str(message.get("provider") or "")
-            got_model = str(message.get("model") or "")
-            if got_provider != self.provider:
-                raise self._stop(f"unexpected provider {got_provider!r}")
-            if got_model != model:
-                raise self._stop(f"unexpected model {got_model!r}")
-            usage = message.get("usage") or {}
-            cost = usage.get("cost") or {}
-            cost_total = cost.get("total") if isinstance(cost, dict) else None
-            if isinstance(cost_total, (int, float)) and cost_total > 0:
-                raise self._stop(f"real cost reported: {cost_total}")
-        if run.returncode != 0:
-            raise PiCallError(f"pi exited {run.returncode}: {run.stderr[-500:]}")
-        if retry_error is not None:
-            raise PiCallError(f"provider retry failed: {retry_error}")
-        if message is None:
-            raise PiCallError("pi produced no assistant message")
+        self._check_hard_stops(model, run, message, retry_error)
+        message = self._check_call_errors(run, message, retry_error)
         stop = str(message.get("stopReason") or "")
-        if stop in ("error", "aborted"):
-            raise PiCallError(f"provider stop {stop}: {error_text[:500]}")
 
         text = "".join(
             b.get("text", "")
