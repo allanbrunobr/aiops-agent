@@ -227,6 +227,12 @@ def test_refuses_when_ledger_vanished_after_calls(tmp_path):
         _budget(tmp_path, _Inner(_SMALL))
 
 
+def test_corrupt_ledger_is_refused(tmp_path):
+    (tmp_path / "ledger.jsonl").write_text("{not json\n")
+    with pytest.raises(replay.LedgerRefused, match="corrupt"):
+        _budget(tmp_path, _Inner(_SMALL))
+
+
 def test_refuses_when_ledger_shrank(tmp_path):
     b = _budget(tmp_path, _Inner(_SMALL))
     b.create_message()
@@ -255,7 +261,8 @@ def test_second_process_is_refused_by_file_lock(tmp_path):
         "import sys, importlib.util, pathlib;"
         f"sys.path.insert(0, {str(ROOT)!r});"
         f"spec = importlib.util.spec_from_file_location('r', {str(HERE / 'replay.py')!r});"
-        "m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m);"
+        "m = importlib.util.module_from_spec(spec); sys.modules['r'] = m;"
+        "spec.loader.exec_module(m);"
         "\ntry:\n"
         f"    m.GlobalBudget(None, pathlib.Path({str(tmp_path / 'ledger.jsonl')!r}),"
         " max_calls=1, max_usd=1, run_id='x')\n"

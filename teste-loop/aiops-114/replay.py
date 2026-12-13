@@ -11,14 +11,21 @@ Regras embutidas (PLANO 169e279 + aval do supervisor):
 - provider ``claude-code`` (assinatura), modelo ``claude-sonnet-4-6``; recusa
   rodar se ``ANTHROPIC_API_KEY`` estiver no ambiente;
 - teto GLOBAL persistido em ``resultados/ledger.jsonl``: 216 chamadas ou
-  US$ 6 a preço de lista; a chamada que passaria do teto não é enviada;
-- parada dura (``PiHardStop``: provider/modelo diferente, custo real > 0,
-  mensagem de cobrança) ou teto global: o processo inteiro para (exit 2);
+  US$ 6 a preço de lista. Antes de cada chamada: gasto acumulado + estimativa
+  da próxima (maior custo já visto, mínimo US$ 0,05) tem de caber no teto;
+  senão a chamada não é enviada. O custo real de uma chamada só é conhecido
+  depois dela;
+- trava de arquivo contra dois processos; âncora fora de ``resultados/`` que
+  recusa ledger apagado ou encolhido depois de qualquer chamada (inclusive o
+  smoke);
+- parada dura (``PiHardStop``: provider/modelo/responseModel diferente, custo
+  real > 0, mensagem de cobrança, entrada recusada) grava STOP no ledger; com
+  STOP, nada mais roda (exit 2). Teto global também sai com exit 2;
 - por diagnóstico, no máximo 12 chamadas (``CountingLLMClient``).
 
-``json.loads`` sem try/except nos exports, no ledger e nos resultados é de
-propósito: arquivo corrompido derruba o processo (fail-closed). Com o ledger
-ilegível, nenhuma chamada LLM sai.
+Arquivo corrompido derruba o processo com erro explícito (fail-closed): export
+→ ValueError, ledger → LedgerRefused (nenhuma chamada LLM sai), resultado →
+SystemExit.
 """
 
 from __future__ import annotations
@@ -168,7 +175,10 @@ def load_export(path: pathlib.Path) -> list[Row]:
     for raw in path.read_text(encoding="utf-8").splitlines():
         if not raw.strip():
             continue
-        obj = json.loads(raw)
+        try:
+            obj = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"corrupt export line in {path.name}: {exc}") from exc
         rows.append(Row(int(obj["ts"]), obj["line"], obj.get("stream") or {}))
     rows.sort(key=lambda r: r.ts_ns)
     return rows
@@ -241,12 +251,68 @@ class GlobalBudgetExceeded(LLMBudgetExceeded):
     """Teto global (chamadas ou US$ de lista) do AIOPS-114."""
 
 
+class LedgerRefused(GlobalBudgetExceeded):
+    """Ledger recusado: STOP gravado, ledger sumiu/encolheu ou outro processo."""
+
+
 def is_global_stop(exc: BaseException) -> bool:
     return isinstance(exc, (PiHardStop, GlobalBudgetExceeded))
 
 
+#: Estimativa mínima da próxima chamada (US$ de lista) para o teto (P2-6):
+#: ~5k tokens de entrada + 1,5k de saída no sonnet-4-6 ≈ US$ 0,04.
+DEFAULT_NEXT_CALL_USD = 0.05
+
+_LOCKS: dict[str, Any] = {}
+
+
+def anchor_path(ledger: pathlib.Path) -> pathlib.Path:
+    """Âncora FORA da pasta do ledger: apagar a pasta não zera a contagem."""
+    led = ledger.resolve()
+    return led.parent.parent / f".aiops114-anchor-{led.parent.name}-{led.name}"
+
+
+def _acquire_lock(ledger: pathlib.Path) -> None:
+    import fcntl
+
+    key = str(ledger.resolve())
+    if key in _LOCKS:
+        return
+    lock = anchor_path(ledger).with_name(anchor_path(ledger).name + ".lock")
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    fh = lock.open("a")
+    try:
+        fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as exc:
+        fh.close()
+        raise LedgerRefused(
+            f"ledger lock held by another process: {lock.name}"
+        ) from exc
+    _LOCKS[key] = fh
+
+
+def release_ledger_locks() -> None:
+    import fcntl
+
+    for fh in _LOCKS.values():
+        try:
+            fcntl.flock(fh, fcntl.LOCK_UN)
+        finally:
+            fh.close()
+    _LOCKS.clear()
+
+
 class GlobalBudget:
-    """Envolve o PiLLMClient; teto persistido entre processos em ``ledger``."""
+    """Envolve o PiLLMClient; teto e parada dura persistidos em ``ledger``.
+
+    - Trava de arquivo (flock) por ledger: um segundo PROCESSO é recusado.
+    - Âncora fora da pasta do ledger com o nº de linhas já escritas: ledger
+      sumido ou encolhido depois de qualquer chamada (inclusive o smoke) = recusa.
+    - ``PiHardStop`` grava uma linha ``{"stop": ...}``; com ela no ledger,
+      nenhuma instância nova (nem esta) chama o provider de novo.
+    - Teto em US$: gasto acumulado + estimativa da próxima chamada (o maior
+      custo já visto, no mínimo ``DEFAULT_NEXT_CALL_USD``) não pode passar do teto.
+    """
 
     def __init__(
         self,
@@ -259,25 +325,57 @@ class GlobalBudget:
     ) -> None:
         self.inner, self.ledger, self.run_id = inner, ledger, run_id
         self.max_calls, self.max_usd = max_calls, max_usd
-        self.calls, self.usd = 0, 0.0
-        if ledger.exists():
-            for line in ledger.read_text().splitlines():
-                if line.strip():
-                    row = json.loads(line)
-                    self.calls += 1
-                    self.usd += float(row.get("list_usd") or 0.0)
+        self.calls, self.usd, self.max_seen = 0, 0.0, 0.0
+        self.stopped: str | None = None
+        _acquire_lock(ledger)
+        lines = ledger.read_text().splitlines() if ledger.exists() else []
+        try:
+            rows = [json.loads(x) for x in lines if x.strip()]
+        except json.JSONDecodeError as exc:
+            raise LedgerRefused(f"corrupt ledger {ledger.name}: {exc}") from exc
+        anchor = anchor_path(ledger)
+        expected = int(anchor.read_text().strip() or 0) if anchor.exists() else 0
+        if expected and not ledger.exists():
+            raise LedgerRefused(f"ledger vanished after {expected} rows: {ledger.name}")
+        if len(rows) < expected:
+            raise LedgerRefused(f"ledger shrank: {len(rows)} rows < anchor {expected}")
+        for row in rows:
+            if row.get("stop"):
+                self.stopped = str(row["stop"])
+                continue
+            self.calls += 1
+            cost = float(row.get("list_usd") or 0.0)
+            self.usd += cost
+            self.max_seen = max(self.max_seen, cost)
+        self._rows = len(rows)
+        if self.stopped:
+            raise LedgerRefused(f"STOP marker in ledger: {self.stopped}")
 
     def _append(self, row: dict) -> None:
         self.ledger.parent.mkdir(parents=True, exist_ok=True)
         with self.ledger.open("a") as fh:
             fh.write(json.dumps(row) + "\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+        self._rows += 1
+        anchor_path(self.ledger).write_text(str(self._rows))
+
+    def _check_caps(self) -> None:
+        if self.stopped:
+            raise LedgerRefused(f"STOP marker in ledger: {self.stopped}")
+        if self.calls >= self.max_calls:
+            raise GlobalBudgetExceeded(
+                f"global budget reached: calls={self.calls}/{self.max_calls}"
+            )
+        estimate = max(self.max_seen, DEFAULT_NEXT_CALL_USD)
+        if self.usd + estimate > self.max_usd:
+            raise GlobalBudgetExceeded(
+                f"global budget: list_usd={self.usd:.4f} + next-call estimate "
+                f"{estimate:.4f} > {self.max_usd}"
+            )
 
     def create_message(self, **kwargs: Any) -> Any:
-        if self.calls >= self.max_calls or self.usd >= self.max_usd:
-            raise GlobalBudgetExceeded(
-                f"global budget reached: calls={self.calls}/{self.max_calls} "
-                f"list_usd={self.usd:.4f}/{self.max_usd}"
-            )
+        self._check_caps()
         self.calls += 1
         before = len(getattr(self.inner, "records", []))
         row: dict[str, Any] = {"run_id": self.run_id, "t": time.time(), "ok": False}
@@ -285,6 +383,10 @@ class GlobalBudget:
             response = self.inner.create_message(**kwargs)
             row["ok"] = True
             return response
+        except PiHardStop as exc:
+            row["hard_stop"] = str(exc)
+            self.stopped = str(exc)
+            raise
         finally:
             records = getattr(self.inner, "records", [])
             if len(records) > before:
@@ -293,7 +395,12 @@ class GlobalBudget:
                     row[k] = rec.get(k, 0)
                 row["list_usd"] = list_price_usd(rec)
                 self.usd += row["list_usd"]
+                self.max_seen = max(self.max_seen, row["list_usd"])
             self._append(row)
+            if self.stopped and "hard_stop" in row:
+                self._append(
+                    {"stop": self.stopped, "run_id": self.run_id, "t": time.time()}
+                )
 
 
 # ---------------------------------------------------------------- auditoria e pontuação
@@ -547,18 +654,22 @@ def cmd_llm(args) -> int:
     return 0
 
 
+def _read_json(path: pathlib.Path) -> Any:
+    try:
+        return json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SystemExit(f"corrupt or unreadable result {path.name}: {exc}") from exc
+
+
 def cmd_summary(args) -> int:
     heur = (
-        json.loads((RESULTS / "heuristic.json").read_text())
+        _read_json(RESULTS / "heuristic.json")
         if (RESULTS / "heuristic.json").exists()
         else {}
     )
     rows = []
     for sid in SCENARIOS:
-        runs = [
-            json.loads(p.read_text())
-            for p in sorted(RESULTS.glob(f"llm-{sid}-r[0-9].json"))
-        ]
+        runs = [_read_json(p) for p in sorted(RESULTS.glob(f"llm-{sid}-r[0-9].json"))]
         valid = [r for r in runs if not r["invalid"]]
         hits = sum(r["auto_score"] for r in valid)
         h = heur.get(sid, {})
