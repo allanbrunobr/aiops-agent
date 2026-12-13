@@ -535,35 +535,117 @@ def _pi_client():
     )
 
 
+_BILLING_TERMS = (
+    "billing",
+    "credits",
+    "credit",
+    "extra usage",
+    "overage",
+    "isusingoverage",
+    "créditos",
+    "cobrança",
+)
+
+
+def billing_mentions(raw: str) -> list[dict]:
+    """Linhas da saída bruta do pi que citam cobrança/créditos (minúsculas)."""
+    hits = []
+    for n, line in enumerate(raw.splitlines(), 1):
+        low = line.lower()
+        for term in _BILLING_TERMS:
+            if term in low:
+                hits.append({"line": n, "term": term, "text": line[:300]})
+    return hits
+
+
+class _CaptureOnly:
+    """LLMClient que só guarda a 1ª chamada e aborta (nada é enviado)."""
+
+    is_budget_wrapper = True  # o orchestrator não aplica o contador interno
+
+    def __init__(self) -> None:
+        self.kwargs: dict | None = None
+
+    def create_message(self, **kwargs: Any) -> Any:
+        self.kwargs = kwargs
+        raise GlobalBudgetExceeded("capture-only: request captured, not sent")
+
+
+def smoke_request(sc: Scenario, config) -> dict:
+    """A chamada de PLANO exata que o orchestrator faria neste cenário."""
+    from agents.skill_router import DEFAULT_SKILL
+    from app.builders import build_agent_orchestrator
+    from rag.memory import IncidentMemoryDB
+
+    report, _rows = build_report(sc, config)
+    cap = _CaptureOnly()
+    with tempfile.TemporaryDirectory(prefix="aiops114-mem-") as tmp:
+        memory = IncidentMemoryDB(db_path=str(pathlib.Path(tmp) / "m.db"))
+        orch = build_agent_orchestrator(config, client=cap, memory_db=memory)
+        tags = orch._extract_tags(report)
+        services = list(getattr(report, "affected_services", set()))
+        skill = (
+            orch.skill_router.route(tags, services)
+            if orch.skill_router
+            else DEFAULT_SKILL
+        )
+        try:
+            orch._generate_plan(report, skill, [])
+        except GlobalBudgetExceeded:
+            pass
+    if cap.kwargs is None:
+        raise RuntimeError("orchestrator did not build a plan request")
+    kw = dict(cap.kwargs)
+    kw.pop("investigation", None)
+    return kw
+
+
 def cmd_smoke(args) -> int:
     _require_no_api_key()
+    sc = SCENARIOS[args.scenario]
+    if not sc.sid.startswith("113-"):
+        raise SystemExit("smoke só em cenário do 113 (exports já existentes)")
+    kw = smoke_request(sc, _config())
     pi = _pi_client()
     budget = GlobalBudget(
         pi, LEDGER, max_calls=MAX_CALLS_TOTAL, max_usd=MAX_USD_TOTAL, run_id="smoke"
     )
+    error = None
+    resp = None
     try:
-        resp = budget.create_message(
-            model=MODEL,
-            max_tokens=16,
-            system="You are a connectivity test.",
-            messages=[{"role": "user", "content": "Reply with exactly: ok"}],
-        )
+        resp = budget.create_message(**kw)
     except Exception as exc:  # noqa: BLE001
-        print(f"SMOKE FALHOU: {type(exc).__name__}: {exc}")
-        return 2 if is_global_stop(exc) else 1
-    rec = pi.records[-1]
+        error = f"{type(exc).__name__}: {exc}"
+    raw = getattr(pi, "last_raw", None) or {}
+    RESULTS.mkdir(parents=True, exist_ok=True)
+    (RESULTS / "smoke-raw-stdout.jsonl").write_text(str(raw.get("stdout") or ""))
+    (RESULTS / "smoke-raw-stderr.txt").write_text(str(raw.get("stderr") or ""))
+    ledger_rows = LEDGER.read_text().splitlines() if LEDGER.exists() else []
+    rec = pi.records[-1] if pi.records else {}
     shown = {
-        "provider": resp.provider,
-        "model": resp.model,
+        "scenario": sc.sid,
+        "error": error,
+        "provider": getattr(resp, "provider", rec.get("provider")),
+        "model_requested": kw.get("model"),
+        "model": getattr(resp, "model", rec.get("model")),
         "response_model": rec.get("response_model"),
-        "usage_raw_do_pi": resp.raw_usage,
-        "cost_total": resp.cost_total,
-        "reply": rec.get("reply"),
+        "usage_raw_do_pi": getattr(resp, "raw_usage", None),
+        "cost_total": getattr(resp, "cost_total", rec.get("cost_total")),
         "duration_s": rec.get("duration_s"),
-        "list_usd_equivalente": round(list_price_usd(rec), 6),
+        "returncode": raw.get("returncode"),
+        "billing_mentions": billing_mentions(
+            str(raw.get("stdout") or "") + "\n" + str(raw.get("stderr") or "")
+        ),
+        "ledger_line": json.loads(ledger_rows[-1]) if ledger_rows else None,
+        "ledger_rows": len(ledger_rows),
+        "list_usd_equivalente": round(list_price_usd(rec), 6) if rec else None,
+        "prompt_chars": len(kw["messages"][0]["content"]),
+        "reply": rec.get("reply"),
     }
     _save("smoke.json", shown)
     print(json.dumps(shown, ensure_ascii=False, indent=2))
+    if error:
+        return 2 if "Hard" in error or "Budget" in error or "Ledger" in error else 1
     return 0
 
 
@@ -706,7 +788,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("heuristic")
-    sub.add_parser("smoke")
+    sm = sub.add_parser("smoke")
+    sm.add_argument("--scenario", default="113-r2", choices=list(SCENARIOS))
     p = sub.add_parser("llm")
     p.add_argument("--rounds", type=int, default=3)
     p.add_argument("--only", nargs="*", choices=list(SCENARIOS))
