@@ -12,7 +12,7 @@
    Nenhuma chamada a LLM.
 2. **Profunda (sob escalada):** `EscalationHook` roda o diagnóstico V1
    (`app/monitor_setup.py: make_blueprint_diagnose`, `--no-llm` suportado), notifica e
-   registra. Reescalada do mesmo serviço respeita um período de rearme (30 min).
+   registra. Um incidente ativo gera um diagnóstico. O vigia só rearma após 30 minutos de ticks saudáveis, não durante um alerta persistente ou uma oscilação breve.
 
 Detalhes de design: [`vigia-barato-arquitetura.md`](vigia-barato-arquitetura.md).
 
@@ -84,7 +84,7 @@ recall por kind e taxa de falso alarme por kind negativo.
 
 Mesmo com 50 seeds, **todas** as séries vêm de geradores internos
 (`data/hpa_saturation_scenario.py`, `scripts/backtest_predictive.py`). Leia os números acima
-com estas limitações (review: `MEDIUM-1` e `LOW-3` em [`review-qwen-result.md`](review-qwen-result.md)):
+com estas limitações:
 
 - **Circularidade (LOW-3).** Gerador e detector compartilham pressupostos: o cenário é construído
   com um padrão de falha claro, para ser detectável, e o detector é avaliado nele. O número mede

@@ -1,0 +1,53 @@
+{
+ "type": "message_end",
+ "message": {
+  "role": "assistant",
+  "api": "claude-code-stream-json",
+  "provider": "claude-code",
+  "model": "claude-sonnet-4-6",
+  "usage": {
+   "input": 901,
+   "output": 1008,
+   "cacheRead": 0,
+   "cacheWrite": 0,
+   "totalTokens": 1909,
+   "cost": {
+    "input": 0.002703,
+    "output": 0.01512,
+    "cacheRead": 0,
+    "cacheWrite": 0,
+    "total": 0.017823,
+    "totalFromProvider": false
+   },
+   "cacheWrite1h": 0
+  },
+  "stopReason": "stop",
+  "rawStopReason": "end_turn",
+  "content": [
+   {
+    "type": "text",
+    "text": "{\"hypothesis\": \"(redacted smoke reply)\", \"steps\": []}"
+   }
+  ],
+  "diagnostics": [
+   {
+    "type": "claude-code.rate-limit",
+    "details": {
+     "status": "allowed",
+     "resetsAt": 1797757200,
+     "rateLimitType": "seven_day",
+     "overageStatus": "rejected",
+     "overageDisabledReason": "out_of_credits",
+     "isUsingOverage": false,
+     "unifiedWindows": {
+      "seven_day": {
+       "utilization": 0.15,
+       "resetsAt": 1797757200,
+       "status": "allowed"
+      }
+     }
+    }
+   }
+  ]
+ }
+}

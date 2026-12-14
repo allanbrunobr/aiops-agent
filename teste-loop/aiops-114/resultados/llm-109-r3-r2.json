@@ -1,0 +1,17 @@
+{
+  "scenario": "109-r3",
+  "round": 2,
+  "lines": 333,
+  "invalid": [
+    "run raised LLMBudgetExceeded: LLM call limit exceeded: 13 > 12",
+    "pi call errors: ['pi exited 1: No API key found for claude-code.\\n\\nUse /login to log into a provider via OAuth or API key. See:\\n  <pi-install>/docs/providers.md\\n  <pi-install>/docs/models.md\\n', 'pi exited 1: No API key found for claude-code.\\n\\nUse /login to log into a provider via OAuth or API key. See:\\n  <pi-install>/docs/providers.md\\n  <pi-install>/docs/models.md\\n', 'pi exited 1: No API key found for claude-code.\\n\\nUse /login to log into a provider via OAuth or API key. See:\\n  <pi-install>/docs/providers.md\\n  <pi-install>/docs/models.md\\n']"
+  ],
+  "seconds": 87.77,
+  "diagnosis": {},
+  "calls": 12,
+  "tokens_in": 6356,
+  "tokens_out": 4193,
+  "cost_total_pi": 0.081963,
+  "list_usd": 0.08196,
+  "auto_score": false
+}

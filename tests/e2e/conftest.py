@@ -2,7 +2,7 @@
 
 The demo server (``interfaces/demo/server.py``) is started as a real subprocess
 on an ephemeral port so the browser exercises the genuine HTTP + WebSocket
-stack. Everything runs headless on the CI host (M1); nothing heavy runs on M5.
+stack. Everything runs headless on a dedicated CI host.
 
 These tests are marked ``e2e`` and are excluded from the ``unit`` and
 ``integration or snapshot`` CI jobs. They require ``playwright`` + chromium

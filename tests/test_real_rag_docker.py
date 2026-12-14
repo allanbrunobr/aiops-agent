@@ -1,6 +1,6 @@
 """A3: artefatos do caminho container (linux/amd64) para os testes real-RAG.
 
-Checagem estática: docker não roda em CI unit nem no M5. Garante que o
+Checagem estática: docker não é necessário nos testes unitários. Garante que o
 Dockerfile e o script não percam a plataforma amd64 nem o `--frozen`, e que o
 caminho nativo no Intel-Mac não seja reintroduzido.
 """

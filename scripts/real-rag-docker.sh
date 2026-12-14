@@ -8,7 +8,7 @@
 #   scripts/real-rag-docker.sh                      # pytest tests/ -m real_rag -v
 #   scripts/real-rag-docker.sh -k roundtrip         # args extras vão para o pytest
 #
-# Variáveis: IMAGE (default aiops-real-rag), DOCKER (default docker; ex.: "docker --context m1-docker").
+# Variáveis: IMAGE (default aiops-real-rag), DOCKER (default docker; ex.: "docker --context remote-ci").
 # O exit code do container é o do pytest (set -e propaga).
 set -euo pipefail
 

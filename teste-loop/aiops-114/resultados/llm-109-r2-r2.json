@@ -1,0 +1,29 @@
+{
+  "scenario": "109-r2",
+  "round": 2,
+  "lines": 476,
+  "invalid": [],
+  "hypothesis": "The pricing service has a hard concurrency cap of 4 in-flight requests that is being saturated, causing it to reject requests with 503 overloaded responses. toy-checkout exhausts its retry budget (5 attempts) and fails. The root cause may be a resource constraint (CPU, memory, thread pool) or a misconfigured concurrency limit on the pricing service itself.",
+  "seconds": 59.7,
+  "diagnosis": {
+    "root_cause": "The pricing service has a hard concurrency limit of 4 in-flight requests that is being fully saturated, causing it to reject all additional requests with 503 overloaded responses and exhausting toy-checkout's retry budget.",
+    "evidence": [
+      "26 ERROR log entries in toy-checkout showing 'pricing unavailable after 5 attempts (last status 503)' between 21:42:42 and 21:42:58, confirming complete checkout failures.",
+      "104 WARN log entries in toy-checkout showing 'pricing call rejected: 503 overloaded (in_flight=4/4)' confirming the concurrency cap of 4 is being continuously saturated.",
+      "The in_flight counter is consistently at the ceiling (4/4), indicating sustained overload rather than transient spikes.",
+      "toy-checkout exhausts all 5 retry attempts without success, meaning the pricing service concurrency cap remains saturated throughout the full retry window."
+    ],
+    "affected_services": [
+      "toy-checkout",
+      "pricing"
+    ],
+    "confidence": "high",
+    "timeline": "1. Starting at 21:42:42, the pricing service reaches its concurrency ceiling of 4 simultaneous in-flight requests. 2. Subsequent pricing calls from toy-checkout are immediately rejected with HTTP 503 'overloaded' responses. 3. toy-checkout enters its retry loop (up to 5 attempts per checkout), but the pricing service remains saturated throughout each retry window, so all retries also receive 503 rejections (104 WARN events recorded). 4. After exhausting all 5 retry attempts, toy-checkout logs a terminal ERROR and fails the checkout transaction. 5. This pattern repeats for 26 checkout transactions through 21:42:58, indicating the pricing service concurrency constraint is not self-resolving within the incident window. Root cause is either an under-provisioned concurrency limit on the pricing service, an upstream traffic surge exceeding its design capacity, or a resource bottleneck (thread pool, CPU, memory) preventing the pricing service from draining in-flight requests quickly enough to accept new ones."
+  },
+  "calls": 6,
+  "tokens_in": 4183,
+  "tokens_out": 2953,
+  "cost_total_pi": 0.056844,
+  "list_usd": 0.05684,
+  "auto_score": false
+}

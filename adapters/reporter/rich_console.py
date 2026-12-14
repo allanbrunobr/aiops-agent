@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import Any
 
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 from rich.tree import Tree
@@ -81,13 +82,15 @@ class RichConsoleReporter:
         )
 
     def _on_thought_observed(self, p: dict[str, Any]) -> None:
-        self._console.print(f"  💭 Thought: {p['text']}", style="italic")
+        self._console.print(f"  💭 Thought: {escape(str(p['text']))}", style="italic")
 
     def _on_tool_called(self, p: dict[str, Any]) -> None:
-        self._console.print(f"  🔧 Action: {p['tool_name']}({p['args']})")
+        self._console.print(
+            f"  🔧 Action: {escape(str(p['tool_name']))}({escape(str(p['args']))})"
+        )
 
     def _on_tool_observed(self, p: dict[str, Any]) -> None:
-        self._console.print(f"  👁️ Observation: {p['result']}...")
+        self._console.print(f"  👁️ Observation: {escape(str(p['result']))}...")
 
     def _on_diagnosis_completed(self, p: dict[str, Any]) -> None:
         if p.get("mode") == "heuristic":
@@ -95,9 +98,10 @@ class RichConsoleReporter:
         evidence = p.get("evidence", [])
         self._console.print(
             Panel(
-                f"[bold]Root Cause:[/bold] {p.get('root_cause', 'Unknown')}\n"
-                f"[bold]Confidence:[/bold] {p.get('confidence', 'unknown')}\n"
-                f"[bold]Evidence:[/bold] {', '.join(evidence[:3])}",
+                # AIOPS-101 A7: texto vindo de telemetria/LLM sem markup Rich.
+                f"[bold]Root Cause:[/bold] {escape(str(p.get('root_cause', 'Unknown')))}\n"
+                f"[bold]Confidence:[/bold] {escape(str(p.get('confidence', 'unknown')))}\n"
+                f"[bold]Evidence:[/bold] {escape(', '.join(str(e) for e in evidence[:3]))}",
                 title="Diagnosis Result",
                 border_style="green",
             )
@@ -109,10 +113,10 @@ class RichConsoleReporter:
         table = Table(
             title="Proposed Mitigation", show_header=False, border_style="yellow"
         )
-        table.add_row("Action", p.get("description", ""))
-        table.add_row("Command", f"[bold]{p.get('command', '')}[/bold]")
+        table.add_row("Action", escape(str(p.get("description", ""))))
+        table.add_row("Command", f"[bold]{escape(str(p.get('command', '')))}[/bold]")
         table.add_row("Risk", f"[{risk_color}]{risk}[/]")
-        table.add_row("Rollback", p.get("rollback_command") or "N/A")
+        table.add_row("Rollback", escape(str(p.get("rollback_command") or "N/A")))
         table.add_row("Pattern", p.get("pattern_matched", "default"))
         self._console.print(table)
 

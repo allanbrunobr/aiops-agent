@@ -1,0 +1,106 @@
+{
+  "109-r1": {
+    "lines": 34,
+    "seconds": 0.0001,
+    "auto_score": true,
+    "diagnosis": {
+      "root_cause": "Deadlock or lock contention in toy-ledger (requests time out waiting on an internal lock/queue with no progress)",
+      "evidence": [
+        "Stalled work: POST /transfers <*> <*> 504: transfer timed out after 2.0s waiting for result (queue <*> (x32)",
+        "Timeouts: POST /transfers <*> <*> 504: transfer timed out after 2.0s waiting for result (queue <*> (x32)"
+      ],
+      "affected_services": [
+        "toy-ledger"
+      ],
+      "confidence": "low",
+      "timeline": "Heuristic analysis - check logs for temporal correlation",
+      "fault_family": "deadlock"
+    }
+  },
+  "109-r2": {
+    "lines": 476,
+    "seconds": 0.0001,
+    "auto_score": true,
+    "diagnosis": {
+      "root_cause": "Retry storm in toy-checkout: retries without backoff amplify load on an overloaded dependency (503/429)",
+      "evidence": [
+        "Retries vs overloaded dependency: checkout <*> failed: pricing unavailable after 5 attempts (last status 503) (x26)",
+        "Retries vs overloaded dependency: pricing call rejected: 503 overloaded (in_flight=4/4), retrying attempt <*> (x104)"
+      ],
+      "affected_services": [
+        "toy-checkout"
+      ],
+      "confidence": "medium",
+      "timeline": "Heuristic analysis - check logs for temporal correlation",
+      "fault_family": "retry_storm"
+    }
+  },
+  "109-r3": {
+    "lines": 333,
+    "seconds": 0.0,
+    "auto_score": true,
+    "diagnosis": {
+      "root_cause": "File descriptor leak (EMFILE / Too many open files) in toy-reports: files or sockets opened and not closed until the nofile limit",
+      "evidence": [
+        "FD exhaustion: POST /reports <*> 500: failed to write report <*> [Errno 24] Too many open files: <*> (x80)"
+      ],
+      "affected_services": [
+        "toy-reports"
+      ],
+      "confidence": "medium",
+      "timeline": "Heuristic analysis - check logs for temporal correlation",
+      "fault_family": "fd_leak"
+    }
+  },
+  "113-r1": {
+    "lines": 121,
+    "seconds": 0.0001,
+    "auto_score": false,
+    "diagnosis": {
+      "root_cause": "Timeouts detected in toy-vaultbook (cause not identified: check dependencies and locks)",
+      "evidence": [
+        "Timeouts: POST /v1/transfers 504 Gateway Timeout <*> <*> <*> ledger write did not complete within 2.0s (x19)"
+      ],
+      "affected_services": [
+        "toy-vaultbook"
+      ],
+      "confidence": "low",
+      "timeline": "Heuristic analysis - check logs for temporal correlation",
+      "fault_family": "timeout"
+    }
+  },
+  "113-r2": {
+    "lines": 1006,
+    "seconds": 0.0002,
+    "auto_score": true,
+    "diagnosis": {
+      "root_cause": "File descriptor leak (EMFILE / Too many open files) in toy-pagerelay: files or sockets opened and not closed until the nofile limit",
+      "evidence": [
+        "FD exhaustion: relay: accept() failed: [Errno 24] Too many open files (x32)",
+        "FD exhaustion: delivery failed for notification <*> <*> [Errno 24] Too many open files (x248)",
+        "Timeouts: delivery failed for notification <*> channel=webhook: timed out (x2)"
+      ],
+      "affected_services": [
+        "toy-pagerelay"
+      ],
+      "confidence": "medium",
+      "timeline": "Heuristic analysis - check logs for temporal correlation",
+      "fault_family": "fd_leak"
+    }
+  },
+  "113-r3": {
+    "lines": 57,
+    "seconds": 0.0001,
+    "auto_score": false,
+    "diagnosis": {
+      "root_cause": "Unknown fault type detected in toy-billrun",
+      "evidence": [],
+      "affected_services": [
+        "toy-billrun"
+      ],
+      "confidence": "low",
+      "timeline": "Heuristic analysis - check logs for temporal correlation",
+      "fault_family": "unknown"
+    }
+  }
+}

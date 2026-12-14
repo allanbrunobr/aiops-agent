@@ -1,0 +1,5 @@
+sha=729b046
+image grafana/loki:3.7.11 sha256:d19c30c3537546ddcc49f437eeb70d730e9eae7f87abeadd97fab83a1cd8844b
+image hybrid-rag-service-api:latest sha256:65a82907b50be97ad256f97c94079f48326aff7eb60a2c51f3a9bd880dc8fac3
+toy_sha256 c4e3d1498396dbfaa82121af1c09d56a8da36214c4bef02050be10fa9c1d601d
+toy_duration_s 150

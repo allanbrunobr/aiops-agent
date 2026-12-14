@@ -1,0 +1,28 @@
+{
+  "scenario": "109-r3",
+  "round": 3,
+  "lines": 333,
+  "invalid": [],
+  "hypothesis": "The toy-reports service is exhausting its file descriptor limit (EMFILE / 'Too many open files'), likely due to a file descriptor leak — open file handles or sockets are not being properly closed after each POST /reports request, causing gradual accumulation until the OS limit is reached.",
+  "seconds": 56.0,
+  "diagnosis": {
+    "root_cause": "The toy-reports service exhausted its OS file descriptor limit due to a file descriptor leak, where open file handles are not being properly closed after each POST /reports request, causing gradual accumulation until EMFILE errors began.",
+    "evidence": [
+      "80 instances of '[Errno 24] Too many open files' errors on POST /reports within a 16-second window (21:46:14–21:46:30), confirming EMFILE exhaustion.",
+      "Error onset is abrupt with no preceding metric anomalies detected, consistent with a gradual silent leak that crossed the OS fd limit threshold without triggering metric alerts.",
+      "No slow or hung traces were found, ruling out high-concurrency request pile-up as the primary cause — pointing instead to a code-level leak (handles opened but never closed).",
+      "No deployment or config change events were correlated in the timeline prior to error onset, suggesting the leak is an existing code defect that accumulated over time rather than a newly introduced regression."
+    ],
+    "affected_services": [
+      "toy-reports"
+    ],
+    "confidence": "medium",
+    "timeline": "Prior to 21:46:14 — toy-reports silently accumulates open file descriptors over time due to handles not being closed after each POST /reports request. The count approaches the OS per-process fd limit. | 21:46:14 — OS fd limit is reached; the first EMFILE ('Too many open files') error surfaces, causing POST /reports to return HTTP 500. | 21:46:14–21:46:30 — Error storm of 80 failures in 16 seconds as all subsequent write attempts continue to fail with EMFILE. | No recovery observed within the evidence window — service remains in a degraded state until fd handles are released (e.g., process restart) or the leak is patched."
+  },
+  "calls": 7,
+  "tokens_in": 4635,
+  "tokens_out": 2372,
+  "cost_total_pi": 0.049485,
+  "list_usd": 0.04949,
+  "auto_score": true
+}

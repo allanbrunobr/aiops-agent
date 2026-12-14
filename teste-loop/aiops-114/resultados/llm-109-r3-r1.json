@@ -1,0 +1,29 @@
+{
+  "scenario": "109-r3",
+  "round": 1,
+  "lines": 333,
+  "invalid": [],
+  "hypothesis": "The toy-reports service is exhausting its file descriptor limit (EMFILE / Errno 24), most likely due to a file descriptor leak — open files or sockets that are never closed after each POST /reports request. This causes HTTP 500 errors at scale.",
+  "seconds": 61.69,
+  "diagnosis": {
+    "root_cause": "The toy-reports service exhausted its OS file descriptor limit (EMFILE / Errno 24), causing HTTP 500 failures on POST /reports, most likely due to a file descriptor leak where file handles or sockets opened during report writing are never closed.",
+    "evidence": [
+      "80 repeated ERROR log entries '[ERROR][toy-reports] POST /reports 500: failed to write report [Errno 24] Too many open files' observed between 21:46:14 and 21:46:30, confirming fd exhaustion as the direct cause of 500 errors.",
+      "The burst of 80 failures concentrated within a 16-second window (21:46:14–21:46:30) suggests the fd limit was breached suddenly after a gradual accumulation of leaked descriptors, consistent with a slow leak that crossed the ulimit threshold under sustained request load.",
+      "No metric anomalies were detected for open_fds or process_open_fds, indicating either metrics collection is not configured for this service or the limit was breached before metrics could capture the trend — leaving logs as the sole signal.",
+      "Signal correlation found 0 metric anomalies and 0 slow traces alongside the log pattern, ruling out upstream latency as the proximate cause (e.g., slow upstream holding sockets open) and pointing toward an application-level resource leak in the report-writing code path.",
+      "The error message specifically references the report write operation ('failed to write report'), narrowing the leak location to the file I/O subsystem (e.g., file handles opened for writing reports that are never explicitly closed)."
+    ],
+    "affected_services": [
+      "toy-reports"
+    ],
+    "confidence": "medium",
+    "timeline": "1. The toy-reports service begins handling POST /reports requests normally. 2. Each request opens a file handle (or socket/connection) during the report-writing step but fails to close it — a file descriptor leak accumulates silently over time. 3. No metric alerts fire during the accumulation phase (metrics either unconfigured or below alert threshold). 4. At approximately 21:46:14, the cumulative open fd count crosses the process/container ulimit. 5. Between 21:46:14 and 21:46:30 (16 seconds), 80 incoming POST /reports requests all fail immediately with EMFILE (Errno 24 — Too many open files), returning HTTP 500 to callers. 6. The incident is detected via log errors; no correlated metric anomalies or slow traces are observed, suggesting the service did not degrade gracefully before hitting the hard limit."
+  },
+  "calls": 7,
+  "tokens_in": 4776,
+  "tokens_out": 2655,
+  "cost_total_pi": 0.054153,
+  "list_usd": 0.05415,
+  "auto_score": true
+}

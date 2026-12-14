@@ -1,0 +1,29 @@
+{
+  "scenario": "113-r1",
+  "round": 2,
+  "lines": 121,
+  "invalid": [],
+  "hypothesis": "The toy-vaultbook service is experiencing a ledger write bottleneck: transfer worker threads are saturated (8/8 busy, 16 queued) causing ledger writes to exceed the 2.0s timeout and return 504s to callers. The root cause is likely a slow or unresponsive downstream dependency (e.g., database, ledger service) or a resource exhaustion condition (DB connections, locks, I/O) rather than a traffic spike alone.",
+  "seconds": 55.29,
+  "diagnosis": {
+    "root_cause": "The toy-vaultbook transfer worker pool became fully saturated (8/8 threads busy, 16 queued) causing ledger writes to exceed the 2.0s timeout threshold and return 504 Gateway Timeout errors to callers, with the underlying trigger for the slowdown unconfirmed due to absence of corroborating metric anomalies or slow traces.",
+    "evidence": [
+      "19 occurrences of '[ERROR][toy-vaultbook] POST /v1/transfers 504 Gateway Timeout — ledger write did not complete within 2.0s' logged between 02:50:18 and 02:50:24, indicating a concentrated burst of timeout failures.",
+      "1 occurrence of '[WARN][toy-vaultbook] transfer worker pool saturated: busy=8/8 queued=16 completed_last_10s=95', confirming all worker threads were occupied and 16 requests were backlogged.",
+      "No metric anomalies detected for toy-vaultbook, meaning CPU, memory, and downstream latency metrics either did not spike detectably or are not instrumented, leaving the upstream cause of thread saturation unconfirmed.",
+      "No slow traces found, preventing span-level identification of which internal operation (DB write, ledger API call, lock acquisition) consumed the 2.0s budget.",
+      "Signal correlation across a 30-minute window returned only 2 log patterns and 0 metric or trace anomalies, suggesting the incident was brief and/or observability coverage is incomplete."
+    ],
+    "affected_services": [
+      "toy-vaultbook"
+    ],
+    "confidence": "medium",
+    "timeline": "1) At approximately 02:50:18, ledger write latency began exceeding the 2.0s timeout for POST /v1/transfers requests in toy-vaultbook. 2) The 8 transfer worker threads became fully occupied processing slow or stalled ledger writes, causing incoming requests to queue (16 backlogged). 3) Between 02:50:18 and 02:50:24, 19 requests timed out and received 504 Gateway Timeout responses. 4) The worker pool saturation warning was emitted, confirming thread exhaustion. 5) The incident appears to have been short-lived (6-second error window observed); no sustained metric anomalies or slow traces were captured, leaving the root trigger (e.g., DB slowdown, lock contention, downstream dependency degradation, or a brief traffic spike) unresolved and requiring deeper instrumentation or log review to confirm."
+  },
+  "calls": 7,
+  "tokens_in": 5019,
+  "tokens_out": 2574,
+  "cost_total_pi": 0.053667,
+  "list_usd": 0.05367,
+  "auto_score": false
+}

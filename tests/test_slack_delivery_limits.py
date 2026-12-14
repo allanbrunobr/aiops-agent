@@ -91,6 +91,22 @@ def _texts(blocks):
 
 @pytest.mark.unit
 class TestBlockLimits:
+    def test_untrusted_text_is_literal_in_sent_mrkdwn(self, tmp_path):
+        client = AsyncMock()
+        client.chat_postMessage.return_value = {"ts": "1.1", "channel": "C1"}
+        notifier = _make_notifier(client, fallback_dir=str(tmp_path))
+        value = "<example> & evidence"
+        _run(notifier.on_event(_make_event("pipeline.started", data={"title": value})))
+        _run(
+            notifier.on_event(
+                _make_event("pipeline.completed", data={"root_cause": value})
+            )
+        )
+        for send in (client.chat_postMessage, client.chat_update):
+            contents = "\n".join(_texts(send.call_args.kwargs["blocks"]))
+            assert "&lt;example&gt; &amp; evidence" in contents
+            assert value not in contents
+
     def test_huge_final_message_fits_api_limits(self, tmp_path):
         client = AsyncMock()
         client.chat_postMessage.return_value = {"ts": "1.1", "channel": "C1"}

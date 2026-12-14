@@ -1,0 +1,17 @@
+2026-12-13 18:39:33 -0300 | rede aiops114-net criada (--internal, sem saída externa)
+2026-12-13 18:39:35 -0300 | aiops114-loki no ar
+2026-12-13 18:39:36 -0300 | aiops114-exporter no ar
+2026-12-13 18:39:55 -0300 | Loki pronto
+2026-12-13 18:39:58 -0300 | aiops114-toy-r1 começou (toy do 109 sem mudança, BUG=r1, 150s)
+2026-12-13 18:42:32 -0300 | aiops114-toy-r1 terminou (exit 0)
+stdout do toy r1: 277 linhas
+export r1: 277 linhas {'INFO': 2, 'ERROR': 275}; 1o ERROR +2.0s
+2026-12-13 18:42:41 -0300 | aiops114-toy-r2 começou (toy do 109 sem mudança, BUG=r2, 150s)
+2026-12-13 18:45:12 -0300 | aiops114-toy-r2 terminou (exit 0)
+stdout do toy r2: 4385 linhas
+export r2: 4385 linhas {'INFO': 2584, 'WARN': 1442, 'ERROR': 359}; 1o ERROR +1.2s
+2026-12-13 18:45:23 -0300 | aiops114-toy-r3 começou (toy do 109 sem mudança, BUG=r3, 150s)
+2026-12-13 18:47:58 -0300 | aiops114-toy-r3 terminou (exit 0)
+stdout do toy r3: 744 linhas
+export r3: 744 linhas {'INFO': 253, 'ERROR': 491}; 1o ERROR +50.9s
+2026-12-13 18:48:04 -0300 | exports brutos salvos em teste-loop/aiops-114/loki-export-109/r1.jsonl r2.jsonl r3.jsonl; limpeza a seguir (trap)

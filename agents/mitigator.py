@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import re
 from datetime import datetime
+from typing import TypeVar, cast
 
 from application.ports.reporter import (
     HUMAN_APPROVAL_REQUESTED,
@@ -83,7 +84,10 @@ ROLLBACK_VERSIONS = {
     "v4.0.0": "v3.9.2",  # data-processor unknown-fault
 }
 
-# Padrões de remediação conhecidos
+# Padrões de remediação conhecidos. A ORDEM importa no casamento por texto
+# livre (modo LLM): a primeira chave contida no root_cause vence. "connection
+# pool" vem antes de "timeout" (pool esgotado causa timeouts) e "cpu" antes de
+# "memory" (comportamento fixado em tests/test_mitigator_fault_family.py).
 REMEDIATION_PATTERNS = {
     "connection pool": {
         "action": "Rollback config change that reduced max_connections to restore pool to 200 connections",
@@ -135,6 +139,119 @@ _K8S_NAME = re.compile(
 _K8S_NAME_MAX_LEN = 253
 
 
+# AIOPS-101 A5(e): família de falha estruturada (preenchida pela heurística).
+# Quando presente, escolhe o padrão por tabela fixa; o root_cause (que carrega o
+# nome do serviço vindo do log) não participa.
+FAULT_FAMILIES = (
+    "connection_pool",
+    "memory",
+    "timeout",
+    "fd_leak",
+    "deadlock",
+    "retry_storm",
+    "serialization",
+    "unknown",
+)
+_FAMILY_PATTERN = {
+    "connection_pool": "connection pool",
+    "memory": "memory",
+    "timeout": "timeout",
+    "fd_leak": "default",
+    "deadlock": "default",
+    "retry_storm": "default",
+    "serialization": "default",
+    "unknown": "default",
+}
+
+# Réplicas e revisão vêm do diagnóstico (possivelmente do LLM): só inteiros
+# dentro da faixa entram no comando; o resto vai para revisão manual.
+MAX_REPLICAS = 50
+_DEFAULT_REPLICAS = 3
+_DEFAULT_REVISION = 1
+
+
+def _strict_int(value: object) -> int | None:
+    """int de verdade ou string só de dígitos ASCII; bool, float e o resto → None.
+
+    AIOPS-P2 item 4: ``str.isdigit`` aceita "³" (int() lança ValueError) e
+    ``int()`` aceita "٣"/"３". Só 0-9 ASCII entra no comando.
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str):
+        text = value.strip()
+        if text.isascii() and text.isdecimal():
+            return int(text)
+    return None
+
+
+def _replica_fields(diagnosis: dict) -> tuple[int, int] | None:
+    """(current, prev) validados, ou None se algum valor vier inválido."""
+    current = _strict_int(diagnosis.get("current_replicas", _DEFAULT_REPLICAS))
+    prev = _strict_int(diagnosis.get("previous_revision", _DEFAULT_REVISION))
+    if current is None or not 1 <= current <= MAX_REPLICAS:
+        return None
+    if prev is None or prev < 1:
+        return None
+    return current, prev
+
+
+def _match_text(root_cause: str, affected: object) -> str:
+    """root_cause em minúsculas sem os nomes dos serviços afetados (A5(e))."""
+    text = root_cause.lower()
+    names = affected if isinstance(affected, list) else []
+    for name in sorted((n for n in names if isinstance(n, str)), key=len, reverse=True):
+        if name:
+            text = text.replace(name.lower(), " ")
+    return text
+
+
+_T = TypeVar("_T")
+
+
+def drop_llm_fault_family(diagnosis: _T) -> _T:
+    """Remove ``fault_family`` de um diagnóstico vindo do LLM (AIOPS-P2 item 6).
+
+    ``select_pattern`` confia na família como dado estruturado da heurística.
+    Vinda do LLM, ela pularia o casamento por texto; quem recebe o JSON do
+    modelo chama esta função antes de devolver o diagnóstico.
+    """
+    if isinstance(diagnosis, dict) and "fault_family" in diagnosis:
+        return cast(_T, {k: v for k, v in diagnosis.items() if k != "fault_family"})
+    return diagnosis
+
+
+def select_pattern(diagnosis: dict) -> str:
+    """Chave de REMEDIATION_PATTERNS para o diagnóstico.
+
+    Com ``fault_family`` (heurística): tabela fixa; valor fora do enum →
+    ``unknown``. Sem ela (LLM): primeira chave contida no root_cause, com os
+    nomes dos serviços removidos antes. Confiança baixa sem padrão → ``unknown``.
+    """
+    if "fault_family" in diagnosis:
+        family = diagnosis.get("fault_family")
+        if not isinstance(family, str) or family not in _FAMILY_PATTERN:
+            return "unknown"
+        key = _FAMILY_PATTERN[family]
+    else:
+        text = _match_text(
+            str(diagnosis.get("root_cause") or ""), diagnosis.get("affected_services")
+        )
+        key = next(
+            (
+                k
+                for k in REMEDIATION_PATTERNS
+                if k not in ("default", "unknown") and k in text
+            ),
+            "default",
+        )
+    if key == "default" and diagnosis.get("confidence", "medium") == "low":
+        return "unknown"
+    return key
+
+
 def is_valid_service_name(name: object) -> bool:
     """True se `name` pode ser interpolado num comando kubectl com segurança."""
     return (
@@ -152,24 +269,12 @@ class MitigationAgent:
 
     def propose(self, diagnosis: dict) -> dict:
         """Propõe ação de mitigação baseada no diagnóstico."""
-        root_cause = diagnosis.get("root_cause", "").lower()
         affected = diagnosis.get("affected_services", ["unknown"])
         primary_service = affected[0] if affected else "unknown"
 
-        # Match com padrões conhecidos
-        confidence = diagnosis.get("confidence", "medium")
-        pattern = REMEDIATION_PATTERNS["default"]
-        matched_pattern = "default"
-        for key, p in REMEDIATION_PATTERNS.items():
-            if key not in ("default", "unknown") and key in root_cause:
-                pattern = p
-                matched_pattern = key
-                break
-
-        # Se confiança é baixa e nenhum padrão específico matched, usar "unknown".
-        if confidence == "low" and matched_pattern == "default":
-            pattern = REMEDIATION_PATTERNS["unknown"]
-            matched_pattern = "unknown"
+        # Padrão: fault_family (heurística) ou texto sem nomes de serviço (LLM).
+        matched_pattern = select_pattern(diagnosis)
+        pattern = REMEDIATION_PATTERNS[matched_pattern]
 
         # Enriquece descrição com versão de rollback se disponível
         deployed_version = diagnosis.get("deployed_version", "")
@@ -199,11 +304,27 @@ class MitigationAgent:
                 rollback_command=None,
             )
             matched_pattern = "invalid_service"
+        elif (replicas := _replica_fields(diagnosis)) is None:
+            # Réplicas/revisão fora do formato ou da faixa (ex.: texto do LLM):
+            # não gera comando; vai para humano com o motivo explícito.
+            action = MitigationAction(
+                description=(
+                    "Replica count or revision from the diagnosis is not an integer "
+                    f"in range (replicas 1..{MAX_REPLICAS}, revision >= 1) — manual "
+                    "investigation required, no command generated"
+                ),
+                command="",
+                risk_level="HIGH",
+                rollback_command=None,
+            )
+            matched_pattern = "invalid_replicas"
         else:
             # Réplicas/revisão vêm do diagnóstico quando disponíveis; os defaults
             # são premissas PoC documentadas, não medições (F2-3).
-            current = int(diagnosis.get("current_replicas", 3))
-            prev = int(diagnosis.get("previous_revision", 1))
+            current, prev = replicas
+            # AIOPS-P2 item 5: a entrada vai até MAX_REPLICAS e o scale soma 2,
+            # então o teto efetivo do comando é MAX_REPLICAS + 2 (fixado em
+            # tests/test_p2_mitigator_hardening.py; o comando antigo não muda).
             fields = {
                 "service": primary_service,
                 "current": current,
@@ -291,6 +412,7 @@ class MitigationAgent:
         if pre_health is None or post_health is None:
             tnr_report = TNRReport(
                 result=TNRResult.NOT_VERIFIED,
+                verification_mode="not_verified",
                 pre_snapshot=pre_health,
                 post_snapshot=post_health,
                 action=action,
@@ -339,6 +461,7 @@ class MitigationAgent:
             # partir de um baseline nominal (test_reporter / F09).
             tnr_report = TNRReport(
                 result=TNRResult.NOT_VERIFIED,
+                verification_mode="not_verified",
                 pre_snapshot=None,
                 post_snapshot=None,
                 action=action,

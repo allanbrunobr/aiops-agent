@@ -82,3 +82,26 @@ run.log
 demo/desktop_app.log
 .long-run/
 progress.md
+.pi/
+/feature_list*.json
+/claude-progress.txt
+/init.sh
+*-agent-prompt.md
+docs/*-prompt.md
+docs/*progress*.md
+docs/*progresso*.md
+docs/*session*.md
+docs/*review*.md
+docs/*revisao*.md
+docs/*relatorio*.md
+docs/analise-*.md
+docs/f5-4-*
+*.patch
+*.diff
+*-diffs*.txt
+
+# AIOPS-114: saídas brutas do pi (podem ter caminho temporário), ledger e trava
+teste-loop/aiops-114/resultados/smoke*
+teste-loop/aiops-114/resultados/*-raw*
+teste-loop/aiops-114/resultados/ledger.jsonl
+teste-loop/aiops-114/.aiops114-anchor-*

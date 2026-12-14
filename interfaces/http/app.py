@@ -127,8 +127,15 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     # Composition root — engine e retriever compartilhados (MCP + A2A)
     # --------------------------------------------------------
     from app.builders import build_engine, build_rag
+    from core.agent_telemetry import AgentTelemetry
+    from interfaces.http.api.metrics import router as metrics_router
+    from interfaces.http.auth import require_api_scope
 
     engine = build_engine(config)
+    app.state.agent_telemetry = engine.telemetry = AgentTelemetry()
+    app.include_router(
+        metrics_router, dependencies=[Depends(require_api_scope("aiops:admin"))]
+    )
     _, retriever = build_rag(config)
 
     # --------------------------------------------------------
@@ -236,7 +243,6 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     # --------------------------------------------------------
     # Knowledge + Admin (F3-5: rotas antes órfãs, agora montadas)
     # --------------------------------------------------------
-    from interfaces.http.auth import require_api_bearer
     from interfaces.http.routes.admin import router as admin_router
     from interfaces.http.routes.knowledge import router as knowledge_router
     from rag.knowledge_store import KnowledgeStore
@@ -244,8 +250,12 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.state.knowledge_store = KnowledgeStore()
     # Correção pós-revisão #3: rotas de gestão exigem Bearer JWT (aud=a2a).
     # Antes eram montadas sem auth — escrita anônima + DoS via FAISS/embeddings.
-    app.include_router(knowledge_router, dependencies=[Depends(require_api_bearer)])
-    app.include_router(admin_router, dependencies=[Depends(require_api_bearer)])
+    app.include_router(
+        knowledge_router, dependencies=[Depends(require_api_scope("aiops:knowledge"))]
+    )
+    app.include_router(
+        admin_router, dependencies=[Depends(require_api_scope("aiops:admin"))]
+    )
     log.info("knowledge_admin.routers.mounted", auth="bearer_required")
 
     # --------------------------------------------------------
@@ -307,37 +317,9 @@ async def handle_prediction_event(
         slack_notifier: Instância de SlackNotifier configurada.
     """
     try:
-        blocks = slack_notifier._build_prediction_blocks(data)
-
-        client = getattr(slack_notifier, "_client", None)
-        dry_run = getattr(slack_notifier, "_dry_run", False)
-        channel = getattr(slack_notifier, "_channel", "#alerts")
-        incident_id = data.get("incident_id", "unknown")
-
-        if dry_run:
-            log.info(
-                "slack.dry_run",
-                action="prediction_event",
-                event_type=event_type,
-                correlation_id=incident_id,
-                blocks=blocks,
-            )
-            return
-
-        if client is None:
-            return
-
+        # AIOPS-P2 item 1: o envio fica no SlackNotifier (unfurl off, escape).
         color = "#ff0000" if event_type == "prediction.alert" else "#ffcc00"
-        await client.chat_postMessage(
-            channel=channel,
-            attachments=[{"color": color, "blocks": blocks}],
-            text=f"Prediction event: {event_type}",
-        )
-        log.info(
-            "slack.prediction_sent",
-            event_type=event_type,
-            correlation_id=incident_id,
-        )
+        await slack_notifier.post_prediction_event(event_type, data, color=color)
     except Exception:
         log.warning(
             "slack.prediction_event_error",

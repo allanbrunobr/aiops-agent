@@ -293,10 +293,14 @@ def test_failed_diagnosis_postmortem_attaches_to_tracker():
 @pytest.mark.parametrize(
     ("result", "status"),
     [
-        (NO_INCIDENT, "NO INCIDENT"),
-        (FAILED_DIAGNOSIS, "UNRESOLVED"),
+        (NO_INCIDENT, "RESOLVED"),
+        (FAILED_DIAGNOSIS, "FAILED"),
+        (
+            {**FAILED_DIAGNOSIS, "terminal_state": "AWAITING_APPROVAL"},
+            "AWAITING_APPROVAL",
+        ),
     ],
-    ids=["no-incident", "failed-diagnosis"],
+    ids=["no-incident", "failed-diagnosis", "pending-proposal"],
 )
 def test_cli_summary_matches_the_verdict(monkeypatch, result, status):
     """print_summary: janela saudável não é UNRESOLVED (exit 0), e
@@ -313,8 +317,7 @@ def test_cli_summary_matches_the_verdict(monkeypatch, result, status):
     main.print_summary(result)
     out = console.export_text()
     assert status in out
-    if status == "NO INCIDENT":
-        assert "UNRESOLVED" not in out
+    assert "UNRESOLVED" not in out
 
 
 # ── Pré-PR em 5e418c3: tracker e Slack também reconhecem a janela saudável ──

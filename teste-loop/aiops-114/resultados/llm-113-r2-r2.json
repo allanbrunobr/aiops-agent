@@ -1,0 +1,29 @@
+{
+  "scenario": "113-r2",
+  "round": 2,
+  "lines": 1006,
+  "invalid": [],
+  "hypothesis": "toy-pagerelay is experiencing a file descriptor (FD) exhaustion issue. The service is running out of available file descriptors (ENOMEM 24 / EMFILE), likely caused by leaked or unclosed connections/sockets from webhook delivery attempts. This is compounding with upstream 503s causing retries that further accumulate open connections, creating a feedback loop.",
+  "seconds": 50.0,
+  "diagnosis": {
+    "root_cause": "toy-pagerelay experienced file descriptor exhaustion (EMFILE/Errno 24) caused by a retry storm: upstream 503 errors beginning at 02:52:56 triggered repeated delivery retries that accumulated unclosed sockets/connections, rapidly depleting the process's available file descriptors and rendering the service unable to accept new connections or deliver notifications.",
+    "evidence": [
+      "506 WARN log entries of '503 Service Unavailable; will retry later' beginning at 02:52:56 — upstream rejections preceded FD exhaustion and are the initiating trigger",
+      "32 ERROR entries of 'accept() failed: [Errno 24] Too many open files' starting at 02:53:22 — FD exhaustion manifested ~26 seconds after the first 503, consistent with rapid retry accumulation",
+      "248 ERROR entries of 'delivery failed for notification [Errno 24] Too many open files' — confirms FD exhaustion spread beyond the accept path to all outbound delivery attempts",
+      "2 ERROR entries of 'delivery failed: timed out' — indicates some connections were left open and hanging rather than being promptly closed, consistent with a connection/socket leak pattern",
+      "Timeline ordering (503s at 02:52:56 → FD exhaustion at 02:53:22) confirms the retry storm caused FD depletion, not the reverse"
+    ],
+    "affected_services": [
+      "toy-pagerelay"
+    ],
+    "confidence": "high",
+    "timeline": "02:52:56 — Upstream service begins returning 503 Service Unavailable; toy-pagerelay starts queuing retries for failed webhook deliveries. Each retry attempt opens a new outbound socket/connection. Due to a likely missing or insufficient connection-close/cleanup path on retry, file descriptors accumulate without being released. 02:53:22 — The process's FD limit is reached; accept() calls begin failing with EMFILE (Errno 24), preventing any new inbound connections from being accepted. 02:53:22–02:53:37 — All subsequent delivery attempts (248 notifications) also fail with Errno 24 as no FDs are available for outbound sockets either, causing a complete delivery blackout. The feedback loop continues: retries keep being scheduled for failed deliveries, but cannot execute, while the upstream 503 condition persists."
+  },
+  "calls": 5,
+  "tokens_in": 3904,
+  "tokens_out": 2272,
+  "cost_total_pi": 0.045792,
+  "list_usd": 0.04579,
+  "auto_score": true
+}

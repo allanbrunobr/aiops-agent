@@ -1,0 +1,29 @@
+{
+  "scenario": "113-r1",
+  "round": 3,
+  "lines": 121,
+  "invalid": [],
+  "hypothesis": "The ledger DB layer is the direct bottleneck: connection pool exhaustion or lock contention is causing ledger writes to exceed the 2.0s deadline. Worker pool saturation (busy=8/8, queued=16) is a downstream symptom of writes hanging, not the root cause. Since no metric anomalies were found via generic service-level metrics, we need to query more targeted DB-layer metrics (connection pool utilization, query latency, lock wait times) and examine logs for ledger-specific error patterns to pinpoint whether this is a connection exhaustion or a lock/contention issue.",
+  "seconds": 99.49,
+  "diagnosis": {
+    "root_cause": "Ledger write operations in toy-vaultbook are consistently exceeding the 2.0s deadline, causing gateway timeouts and saturating the transfer worker pool, most likely due to DB-layer contention (lock waits or slow queries) that could not be confirmed at the connection-pool metric level with available tooling.",
+    "evidence": [
+      "19 occurrences of 'POST /v1/transfers 504 Gateway Timeout — ledger write did not complete within 2.0s', indicating a persistent and recurring write-latency problem rather than a transient spike.",
+      "Transfer worker pool fully saturated (busy=8/8, queued=16, completed_last_10s=95), consistent with workers blocking on slow ledger writes and unable to drain the queue.",
+      "No service-level metric anomalies were detected via generic metrics queries, suggesting the bottleneck is narrow and localized to the DB write path rather than broad resource exhaustion (CPU, memory, network).",
+      "Targeted DB-layer metrics (connection pool utilization) returned no data for toy-vaultbook, leaving connection exhaustion unconfirmed but not ruled out — the absence of metric data may reflect a telemetry gap rather than a healthy pool.",
+      "No slow traces were surfaced, which may indicate trace sampling is missing the failing requests or distributed tracing is not instrumented for the ledger write path."
+    ],
+    "affected_services": [
+      "toy-vaultbook"
+    ],
+    "confidence": "medium",
+    "timeline": "1. Ledger write latency begins exceeding the 2.0s hard deadline on the POST /v1/transfers path (root trigger: likely DB lock contention or slow query on the ledger table). 2. Individual transfer workers block waiting for ledger write acknowledgement, holding their worker slots beyond the timeout. 3. Worker pool reaches full saturation (8/8 busy, 16 queued) as new transfer requests arrive faster than timed-out workers are recycled. 4. The gateway begins returning 504 errors to callers (19 recorded occurrences). 5. Completed throughput (95 in last 10s) remains non-zero, confirming partial functionality — the system is degraded, not fully down. 6. No broad resource anomalies detected, narrowing the fault domain to the ledger DB write path specifically."
+  },
+  "calls": 10,
+  "tokens_in": 7293,
+  "tokens_out": 5045,
+  "cost_total_pi": 0.097554,
+  "list_usd": 0.09755,
+  "auto_score": false
+}

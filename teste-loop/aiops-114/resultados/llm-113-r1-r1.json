@@ -1,0 +1,29 @@
+{
+  "scenario": "113-r1",
+  "round": 1,
+  "lines": 121,
+  "invalid": [],
+  "hypothesis": "The toy-vaultbook service is experiencing a ledger write bottleneck: the transfer worker pool is fully saturated (8/8 busy, 16 queued), causing ledger writes to exceed the 2.0s timeout and return 504s to callers. The root cause is likely one of: (a) a slow/locked downstream ledger dependency, (b) a database or I/O resource constraint, or (c) a sudden traffic spike overwhelming fixed pool capacity.",
+  "seconds": 53.67,
+  "diagnosis": {
+    "root_cause": "The toy-vaultbook transfer worker pool became fully saturated (8/8 workers busy, 16 requests queued) causing ledger writes to exceed the 2.0s timeout and return 504 Gateway Timeout errors to callers, with no evidence of a downstream dependency failure or DB bottleneck — indicating pure pool exhaustion from request volume exceeding fixed worker capacity.",
+    "evidence": [
+      "19 occurrences of ERROR: 'POST /v1/transfers 504 Gateway Timeout — ledger write did not complete within 2.0s', indicating sustained timeout failures on the transfer endpoint.",
+      "WARN log confirms full worker pool saturation: busy=8/8, queued=16, completed_last_10s=95 — all workers occupied with a significant backlog building up.",
+      "No slow traces found for toy-vaultbook, ruling out a slow or failed downstream dependency (e.g., external service or DB) as the cause of write latency.",
+      "No metric anomalies detected for toy-vaultbook, ruling out database connection exhaustion, lock contention, or I/O resource constraints as contributing factors.",
+      "Timeline shows 504 errors beginning at 02:50:18, with pool saturation warning appearing shortly after at 02:50:23, consistent with traffic volume overwhelming the fixed-size worker pool before the saturation warning was emitted."
+    ],
+    "affected_services": [
+      "toy-vaultbook"
+    ],
+    "confidence": "medium",
+    "timeline": "1) At ~02:50:18, inbound transfer request volume exceeds the throughput capacity of the 8-worker pool, causing queue depth to grow. 2) Workers become fully occupied (8/8 busy) and queued requests begin timing out after 2.0s — the first 504 errors are logged at 02:50:18. 3) At 02:50:23, the pool saturation warning is emitted (busy=8/8, queued=16), confirming the backlog. 4) 504 errors continue for a total of 19 occurrences as the pool remains saturated. 5) No downstream dependency slowness or infrastructure anomaly is observed throughout, confirming this is a capacity/pool-sizing issue rather than a dependency failure."
+  },
+  "calls": 7,
+  "tokens_in": 5072,
+  "tokens_out": 2435,
+  "cost_total_pi": 0.051741,
+  "list_usd": 0.05174,
+  "auto_score": false
+}

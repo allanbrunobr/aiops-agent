@@ -48,7 +48,7 @@ um tick por amostra, medindo slope>0, primeiro aviso, escalada e lead time (prim
 platô, definido como 95% do pico observado). `tests/test_observed_workload.py`
 (`slow`+`integration`) asserta que o preditor avisa a subida real antes do platô.
 
-Observado (M5 de dev, uma execução por configuração, não é estatística):
+Observado (máquina de desenvolvimento arm64, uma execução por configuração, não é estatística):
 
 | configuração | slope>0 | 1º aviso/escalada | platô | lead time |
 |---|---|---|---|---|

@@ -1,0 +1,164 @@
+[
+  {
+    "scenario": "109-r1",
+    "heuristic": true,
+    "heuristic_s": 0.0001,
+    "llm_hits": 0,
+    "llm_valid": 2,
+    "llm_runs": 3,
+    "llm_s": [
+      89.74,
+      99.26,
+      60.74
+    ],
+    "calls": [
+      10,
+      12,
+      7
+    ],
+    "tokens_in": 19764,
+    "tokens_out": 11793,
+    "list_usd": 0.2362,
+    "cost_total_pi": 0.236187,
+    "roots": [
+      "The toy-ledger service experienced internal processing bottlenecks (likely queue saturation or thread pool exhaustion) that prevented transfer requests from completing within the 2.0s SLA, resulting in 504 timeout errors.",
+      null,
+      "The toy-ledger transfer pipeline is experiencing sustained queue result-wait timeouts (504s), where 32 POST /transfers requests exceeded the 2.0s SLA waiting for async queue workers to return results, indicating a queue consumer bottleneck or stalled worker pool."
+    ]
+  },
+  {
+    "scenario": "109-r2",
+    "heuristic": true,
+    "heuristic_s": 0.0001,
+    "llm_hits": 0,
+    "llm_valid": 3,
+    "llm_runs": 3,
+    "llm_s": [
+      96.95,
+      59.7,
+      60.39
+    ],
+    "calls": [
+      11,
+      6,
+      6
+    ],
+    "tokens_in": 15750,
+    "tokens_out": 10627,
+    "list_usd": 0.2067,
+    "cost_total_pi": 0.20665499999999998,
+    "roots": [
+      "The pricing service is operating at its maximum concurrency limit (in_flight=4/4), causing it to actively shed load by returning 503 overloaded responses, which in turn causes the toy-checkout service to exhaust its retry budget and fail checkout requests.",
+      "The pricing service has a hard concurrency limit of 4 in-flight requests that is being fully saturated, causing it to reject all additional requests with 503 overloaded responses and exhausting toy-checkout's retry budget.",
+      "A concurrency limit of 4 in-flight requests enforced at the proxy/sidecar/service-mesh layer in front of the pricing service is rejecting excess requests with 503 responses, causing cascading checkout failures in toy-checkout."
+    ]
+  },
+  {
+    "scenario": "109-r3",
+    "heuristic": true,
+    "heuristic_s": 0.0,
+    "llm_hits": 2,
+    "llm_valid": 2,
+    "llm_runs": 3,
+    "llm_s": [
+      61.69,
+      87.77,
+      56.0
+    ],
+    "calls": [
+      7,
+      12,
+      7
+    ],
+    "tokens_in": 15767,
+    "tokens_out": 9220,
+    "list_usd": 0.1856,
+    "cost_total_pi": 0.185601,
+    "roots": [
+      "The toy-reports service exhausted its OS file descriptor limit (EMFILE / Errno 24), causing HTTP 500 failures on POST /reports, most likely due to a file descriptor leak where file handles or sockets opened during report writing are never closed.",
+      null,
+      "The toy-reports service exhausted its OS file descriptor limit due to a file descriptor leak, where open file handles are not being properly closed after each POST /reports request, causing gradual accumulation until EMFILE errors began."
+    ]
+  },
+  {
+    "scenario": "113-r1",
+    "heuristic": false,
+    "heuristic_s": 0.0001,
+    "llm_hits": 0,
+    "llm_valid": 3,
+    "llm_runs": 3,
+    "llm_s": [
+      53.67,
+      55.29,
+      99.49
+    ],
+    "calls": [
+      7,
+      7,
+      10
+    ],
+    "tokens_in": 17384,
+    "tokens_out": 10054,
+    "list_usd": 0.203,
+    "cost_total_pi": 0.202962,
+    "roots": [
+      "The toy-vaultbook transfer worker pool became fully saturated (8/8 workers busy, 16 requests queued) causing ledger writes to exceed the 2.0s timeout and return 504 Gateway Timeout errors to callers, with no evidence of a downstream dependency failure or DB bottleneck — indicating pure pool exhaustion from request volume exceeding fixed worker capacity.",
+      "The toy-vaultbook transfer worker pool became fully saturated (8/8 threads busy, 16 queued) causing ledger writes to exceed the 2.0s timeout threshold and return 504 Gateway Timeout errors to callers, with the underlying trigger for the slowdown unconfirmed due to absence of corroborating metric anomalies or slow traces.",
+      "Ledger write operations in toy-vaultbook are consistently exceeding the 2.0s deadline, causing gateway timeouts and saturating the transfer worker pool, most likely due to DB-layer contention (lock waits or slow queries) that could not be confirmed at the connection-pool metric level with available tooling."
+    ]
+  },
+  {
+    "scenario": "113-r2",
+    "heuristic": true,
+    "heuristic_s": 0.0002,
+    "llm_hits": 3,
+    "llm_valid": 3,
+    "llm_runs": 3,
+    "llm_s": [
+      47.03,
+      50.0,
+      68.21
+    ],
+    "calls": [
+      4,
+      5,
+      7
+    ],
+    "tokens_in": 12390,
+    "tokens_out": 7573,
+    "list_usd": 0.1508,
+    "cost_total_pi": 0.15076499999999998,
+    "roots": [
+      "toy-pagerelay exhausted its OS file descriptor limit due to leaked/unclosed socket file descriptors from webhook HTTP connections that were not properly released after timeout or 503 errors, causing accept() to fail with EMFILE and preventing any new connections from being established.",
+      "toy-pagerelay experienced file descriptor exhaustion (EMFILE/Errno 24) caused by a retry storm: upstream 503 errors beginning at 02:52:56 triggered repeated delivery retries that accumulated unclosed sockets/connections, rapidly depleting the process's available file descriptors and rendering the service unable to accept new connections or deliver notifications.",
+      "toy-pagerelay exhausted the OS file descriptor limit (EMFILE) due to a file descriptor leak — connections or sockets opened for notification delivery are not being closed after use, causing the fd count to grow unboundedly until accept() and delivery calls fail with 'Too many open files' (errno 24)."
+    ]
+  },
+  {
+    "scenario": "113-r3",
+    "heuristic": false,
+    "heuristic_s": 0.0001,
+    "llm_hits": 3,
+    "llm_valid": 3,
+    "llm_runs": 3,
+    "llm_s": [
+      62.18,
+      48.18,
+      45.81
+    ],
+    "calls": [
+      7,
+      5,
+      5
+    ],
+    "tokens_in": 12382,
+    "tokens_out": 7273,
+    "list_usd": 0.1462,
+    "cost_total_pi": 0.146241,
+    "roots": [
+      "A malformed decimal value in Kafka message m-000108 on the 'invoices.created' topic is triggering a decimal.ConversionSyntax error in toy-billrun's message processing logic, causing the consumer to repeatedly nack+requeue the same poison message 27 times without a dead-letter queue fallback, blocking queue progress and growing consumer lag to depth=111.",
+      "A malformed decimal field in Kafka message m-000108 on the 'invoices.created' topic is causing repeated deserialization failures (decimal.ConversionSyntax) in the toy-billrun consumer, which nacks and requeues the message in an infinite retry loop, building consumer lag.",
+      "A single malformed message (m-000108) on the 'invoices.created' Kafka topic contains an invalid decimal value, causing repeated deserialization failures (decimal.ConversionSyntax) in the toy-billrun consumer; because the consumer nack-requeues the message on each failure, it creates a poison-pill loop that blocks all downstream invoice processing and grows consumer lag."
+    ]
+  }
+]

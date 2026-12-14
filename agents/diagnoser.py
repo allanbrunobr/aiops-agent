@@ -15,8 +15,10 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 from typing import Any
 
+from agents.mitigator import drop_llm_fault_family
 from application.ports.llm_client import LLMClient
 from application.ports.reporter import (
     DIAGNOSIS_COMPLETED,
@@ -31,6 +33,7 @@ from application.ports.reporter import (
 )
 from config.loader import LLMConfig as _LLMConfig
 from core.llm_json import extract_json_object
+from core.untrusted import with_untrusted_rule, wrap_untrusted
 
 # Modelo padrão lido do AppConfig.llm.model_name — evita string hardcoded no agente.
 _DEFAULT_MODEL: str = _LLMConfig().model_name
@@ -81,6 +84,141 @@ Respond ONLY with valid JSON (no markdown, no extra text):
     "priority_tools": ["tool1", "tool2"],
     "prompt_suggestion": "What to add to the prompt for this incident type"
 }}"""
+
+
+# --- AIOPS-110: famílias extras da heurística --no-llm --------------------
+# Sinais genéricos (nenhum nome de serviço). Comparação em minúsculas sobre o
+# template + amostras brutas; só níveis WARN/ERROR/FATAL.
+_HEUR_LEVELS = ("ERROR", "FATAL", "WARN", "WARNING")
+_RE_FD_LEAK = re.compile(
+    r"too many open files|\bemfile\b|\benfile\b|errno 24\b"
+    r"|file descriptors? (?:\w+ )?(?:exhaust|limit|leak)"
+    r"|\b(?:nofile|open files?)(?: limit)? (?:reached|exceeded|exhausted)"
+)
+_RE_DEADLOCK = re.compile(
+    r"deadlock|\block (?:wait )?timeout|\block acquisition timed out"
+    r"|could not (?:obtain|acquire) (?:a |the )?lock|waiting for (?:a |the )?lock\b"
+    r"|\block not available"
+)
+_RE_TIMEOUT = re.compile(r"timed out|timeout")
+_RE_INTERNAL_WAIT = re.compile(
+    r"waiting for (?:a |an |the )?(?:free |available |idle )?"
+    r"(?:result|worker|completion|lock|slot|executor)"
+    r"|queue (?:depth|size)|backlog|pending=|\d+ (?:tasks?|jobs?|items?) pending"
+)
+_RE_NETWORK = re.compile(
+    r"connect|connection|\bhost\b|socket|upstream|\bdns\b|read timeout|gateway"
+    r"|\btcp\b|\btls\b|handshake|\bhttp"
+)
+_RE_OVERLOAD = re.compile(
+    r"\b(?:503|429)\b|overloaded|too many requests|service unavailable"
+    r"|rate.?limit|throttl"
+)
+# Negações e tentativa única não contam como retry (removidas antes do teste).
+_RE_RETRY_NEG = re.compile(
+    r"\b(?:no|without|not|never|won't|will not) retr\w*|\b(?:1|one|single) attempt\b"
+)
+_RE_RETRY = re.compile(r"\bretr(?:y|ying|ies|ied)\b|\battempts?\b")
+# Contagens: "attempt 3/5", "retry 4 of 6", "after 5 attempts|retries".
+_RE_RETRY_COUNT = re.compile(
+    r"\b(?:attempt|retry)\s+(\d+)\s*(?:/|of)\s*(\d+)"
+    r"|\bafter\s+(\d+)\s+(?:attempts|retries|tries)\b"
+)
+_RETRY_N_MIN = 3  # PLANO: retries repetidos = N >= 3 tentativas
+# Backoff explícito. "delay" sozinho ("high delay") não conta.
+_RE_BACKOFF = re.compile(
+    r"backoff|back-off|jitter|retr(?:y|ying) (?:in|after) \d"
+    r"|sleep(?:ing)? (?:for )?\d|delay(?:ed|ing)? (?:of |for |by )?\d|retry delay"
+)
+_RETRY_STORM_MIN = 10  # linhas de retry contra dependência sobrecarregada
+_COMPOSITE_DEADLOCK_MIN = 3  # timeouts esperando trabalho interno
+
+
+def _heur_text(tpl) -> str:
+    samples = " ".join(getattr(tpl, "sample_messages", None) or [])
+    return f"{tpl.template} {samples}".lower()
+
+
+def _retry_signal(text: str) -> bool:
+    """Retry repetido: palavra de retry (sem negação) e, se houver contagem, N >= 3."""
+    text = _RE_RETRY_NEG.sub(" ", text)
+    if not _RE_RETRY.search(text):
+        return False
+    counts = [int(g) for m in _RE_RETRY_COUNT.finditer(text) for g in m.groups() if g]
+    if counts:
+        return max(counts) >= _RETRY_N_MIN
+    return bool(re.search(r"\bretr(?:ying|ied|ies)\b", text))
+
+
+def _detect_extra_family(templates, primary_service: str):
+    """Retorna (root_cause, evidence, confidence, fault_family) para fd leak, deadlock ou retry storm.
+
+    ``None`` se nenhuma família casar. Ordem: fd leak (sinal inequívoco),
+    deadlock explícito, retry storm, deadlock composto (timeout esperando fila
+    ou resultado interno, sem sinal de rede).
+    """
+    fd, dl_strong, dl_comp, storm = [], [], [], []
+    storm_count = 0
+    backoff_seen = False  # backoff em qualquer linha de retry do incidente
+    for tpl in templates:
+        if tpl.level not in _HEUR_LEVELS:
+            continue
+        text = _heur_text(tpl)
+        ev = f"{tpl.template} (x{tpl.count})"
+        if _RE_FD_LEAK.search(text):
+            fd.append(ev)
+        if _RE_DEADLOCK.search(text):
+            dl_strong.append(ev)
+        elif (
+            tpl.level in ("ERROR", "FATAL")
+            and tpl.count >= _COMPOSITE_DEADLOCK_MIN
+            and _RE_TIMEOUT.search(text)
+            and _RE_INTERNAL_WAIT.search(text)
+            and not _RE_NETWORK.search(text)
+        ):
+            dl_comp.append(ev)
+        if _RE_OVERLOAD.search(text) and _retry_signal(text):
+            if _RE_BACKOFF.search(text):
+                backoff_seen = True
+            else:
+                storm.append(ev)
+                storm_count += tpl.count
+    svc = primary_service
+    if fd:
+        return (
+            f"File descriptor leak (EMFILE / Too many open files) in {svc}: files "
+            "or sockets opened and not closed until the nofile limit",
+            [f"FD exhaustion: {e}" for e in fd],
+            "medium",
+            "fd_leak",
+        )
+    if dl_strong:
+        return (
+            f"Deadlock or lock contention in {svc} (lock waits / deadlock reported "
+            "by the lock manager)",
+            [f"Lock wait: {e}" for e in dl_strong],
+            "medium",
+            "deadlock",
+        )
+    if storm and storm_count >= _RETRY_STORM_MIN and not backoff_seen:
+        return (
+            f"Retry storm in {svc}: retries without backoff amplify load on an "
+            "overloaded dependency (503/429)",
+            [f"Retries vs overloaded dependency: {e}" for e in storm],
+            "medium",
+            "retry_storm",
+        )
+    if dl_comp:
+        return (
+            f"Deadlock or lock contention in {svc} (requests time out waiting on "
+            "an internal lock/queue with no progress)",
+            [f"Stalled work: {e}" for e in dl_comp],
+            # Inferido (sem a palavra lock/deadlock): starvation e fila lenta dão
+            # o mesmo log, então não sobe a confiança.
+            "low",
+            "deadlock",
+        )
+    return None
 
 
 class DiagnosisAgent:
@@ -140,13 +278,16 @@ class DiagnosisAgent:
         )
 
         # Prepara contexto inicial com dados pré-processados
-        initial_context = report.to_text()
+        # AIOPS-101: telemetria e precedentes vão delimitados como dado.
+        initial_context = wrap_untrusted(report.to_text(), "incident_report")
 
         # Fase 1 READ: enriquece contexto com incidentes similares da memória
         if self.similar_incidents:
             precedents = self._format_precedents(self.similar_incidents)
             if precedents:
-                initial_context += f"\n\nSIMILAR PAST INCIDENTS:\n{precedents}"
+                initial_context += "\n\nSIMILAR PAST INCIDENTS:\n" + wrap_untrusted(
+                    precedents, "memory_precedents"
+                )
 
         # Cria as tools simuladas
         tools = self._build_tools(report, retriever)
@@ -242,7 +383,9 @@ class DiagnosisAgent:
                         {
                             "type": "tool_result",
                             "tool_use_id": tc.id,
-                            "content": result,
+                            "content": wrap_untrusted(
+                                result, f"tool_result:{tool_name}"
+                            ),
                         }
                     )
 
@@ -279,7 +422,9 @@ class DiagnosisAgent:
     def _call_llm(self, messages: list, tools: list) -> Any:
         """Chama Claude com tools, usando prompt da skill se disponível."""
         client = self._get_client()
-        prompt = self.skill.system_prompt if self.skill else SYSTEM_PROMPT
+        prompt = with_untrusted_rule(
+            self.skill.system_prompt if self.skill else SYSTEM_PROMPT
+        )
         return client.create_message(
             model=self.model,
             max_tokens=2048,
@@ -536,11 +681,14 @@ class DiagnosisAgent:
             response = client.create_message(
                 model=self.model,
                 max_tokens=512,
+                system=with_untrusted_rule(None),
                 messages=[
                     {
                         "role": "user",
                         "content": REFLECT_PROMPT.format(
-                            diagnosis=json.dumps(diagnosis, default=str)[:500],
+                            diagnosis=wrap_untrusted(
+                                json.dumps(diagnosis, default=str)[:500], "diagnosis"
+                            ),
                             tnr_result=tnr_result,
                             tools_used=tools_used,
                             iterations=self.iteration_count,
@@ -567,10 +715,12 @@ class DiagnosisAgent:
 
         json_str = text[start + len("<DIAGNOSIS>") : end].strip()
         try:
-            return json.loads(json_str)
+            parsed = json.loads(json_str)
         except json.JSONDecodeError:
             # Tenta extrair campos manualmente
             return {"root_cause": json_str, "confidence": "medium", "evidence": []}
+        # AIOPS-P2 item 6: fault_family só vale no caminho heurístico.
+        return drop_llm_fault_family(parsed)
 
     # === Enhanced TAMO-inspired tool implementations ===
 
@@ -920,6 +1070,11 @@ class DiagnosisAgent:
         evidence = []
         root_cause = f"Multiple errors detected in {primary_service}"
         known_pattern_matched = False
+        # AIOPS-101 A5(e): família estruturada para o mitigator. O root_cause
+        # carrega o nome do serviço (vindo do log) e não pode escolher a ação.
+        fault_family = "unknown"
+        # Timeout sozinho é evidência, não causa: não sobe a confiança (AIOPS-110).
+        timeout_seen = False
 
         serialization_signals = []
         for tpl in report.log_templates:
@@ -928,13 +1083,15 @@ class DiagnosisAgent:
                 root_cause = f"Connection pool exhaustion in {primary_service} due to config change (max_connections reduced)"
                 evidence.append(f"Pool exhaustion: {tpl.template} (x{tpl.count})")
                 known_pattern_matched = True
+                fault_family = "connection_pool"
             elif "memory" in tpl_lower or "oom" in tpl_lower or "heap" in tpl_lower:
                 root_cause = f"Memory leak (OOM/heap exhaustion) with unclosed connections detected in {primary_service}"
                 evidence.append(f"Memory issue: {tpl.template} (x{tpl.count})")
                 known_pattern_matched = True
+                fault_family = "memory"
             elif "timed out" in tpl_lower or "timeout" in tpl_lower:
                 evidence.append(f"Timeouts: {tpl.template} (x{tpl.count})")
-                known_pattern_matched = True
+                timeout_seen = True
             elif "deploy" in tpl_lower or "config" in tpl_lower:
                 evidence.append(f"Config change: {tpl.template}")
             if (
@@ -944,6 +1101,16 @@ class DiagnosisAgent:
                 or "codec" in tpl_lower
             ):
                 serialization_signals.append(tpl.template)
+
+        # Famílias extras (AIOPS-110) só quando pool/memória não casaram, para
+        # não mudar o resultado das regras existentes.
+        extra_confidence = None
+        if not known_pattern_matched:
+            extra = _detect_extra_family(report.log_templates, primary_service)
+            if extra is not None:
+                root_cause, extra_evidence, extra_confidence, fault_family = extra
+                evidence = extra_evidence + evidence
+                known_pattern_matched = True
 
         for a in report.metric_anomalies:
             evidence.append(
@@ -958,11 +1125,18 @@ class DiagnosisAgent:
 
         # Confidence depende de padrões reconhecidos: "medium" se match, "low" se não.
         if known_pattern_matched:
-            confidence = "medium"
+            confidence = extra_confidence or "medium"
         else:
             confidence = "low"
             if serialization_signals:
                 root_cause = f"Data corruption or serialization/schema error detected in {primary_service}"
+                fault_family = "serialization"
+            elif timeout_seen:
+                root_cause = (
+                    f"Timeouts detected in {primary_service} (cause not identified: "
+                    "check dependencies and locks)"
+                )
+                fault_family = "timeout"
             else:
                 root_cause = f"Unknown fault type detected in {primary_service}"
 
@@ -972,6 +1146,7 @@ class DiagnosisAgent:
             "affected_services": affected,
             "confidence": confidence,
             "timeline": "Heuristic analysis - check logs for temporal correlation",
+            "fault_family": fault_family,
         }
         if deployed_version:
             result["deployed_version"] = deployed_version

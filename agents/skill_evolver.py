@@ -15,6 +15,7 @@ import os
 from application.ports.incident_memory import IncidentMemory
 from application.ports.llm_client import LLMClient
 from core.llm_json import extract_json_object
+from core.untrusted import with_untrusted_rule, wrap_untrusted
 from rag.memory import DiagnosticSkill
 
 logger = logging.getLogger(__name__)
@@ -100,8 +101,12 @@ class SkillEvolver:
         prompt = EVOLVE_PROMPT.format(
             skill_name=skill.name,
             system_prompt=skill.system_prompt,
-            lessons="\n".join(f"- {lesson}" for lesson in lessons)
-            or "(nenhuma lição registrada)",
+            # AIOPS-P2 item 8: lições vêm de reflexões sobre telemetria.
+            lessons=wrap_untrusted(
+                "\n".join(f"- {lesson}" for lesson in lessons), "reflection_lessons"
+            )
+            if lessons
+            else "(nenhuma lição registrada)",
             utility_score=skill.utility_score,
             total_uses=skill.total_uses,
         )
@@ -110,6 +115,7 @@ class SkillEvolver:
             response = self.client.create_message(
                 model=self.model,
                 max_tokens=1024,
+                system=with_untrusted_rule(None),
                 messages=[{"role": "user", "content": prompt}],
             )
             data = extract_json_object(response.content[0].text)

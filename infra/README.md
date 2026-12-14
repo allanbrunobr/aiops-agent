@@ -131,10 +131,9 @@ in the webhook server logs:
 webhook.accepted  alert_severity=critical  alert_title=High Error Rate - payment-svc
 ```
 
-> **Current limitation:** the webhook server `PipelineRunner` is still a stub. The
-> alert is normalized, deduplicated and queued, and the log shows
-> `pipeline.stub_executed`, but the webhook does not trigger the full diagnosis
-> or the Slack notification. To validate the Slack Block Kit flow, use
+> **Current limitation:** the webhook queues the normalized alert and runs the
+> Blueprint engine without LLM or RAG. The engine uses fixed simulated telemetry,
+> not measurements from the alerting service. To validate the Slack Block Kit flow, use
 > Option C (`infra/test_slack_notification.py`).
 
 ---
@@ -367,9 +366,10 @@ Progressive Block Kit notifications:
 
 ### "webhook.rejected — unknown_source"
 
-The webhook server could not identify the source. Grafana is detected
-automatically by the `alerts` field (array) in the payload. If you are testing
-manually, include the header `Alert-Source: grafana`.
+The server authenticates before parsing JSON. Use `Alert-Source: grafana` and the
+Grafana bearer token, or a bearer token unique to that source. The service limits
+requests per process (`webhook.requests_per_minute`, default 120), including
+unauthenticated requests. On HTTP 429 wait a minute before retrying.
 
 ### "webhook.rejected — auth_failed"
 

@@ -1,0 +1,26 @@
+{
+  "scenario": "113-r3",
+  "round": 3,
+  "lines": 57,
+  "invalid": [],
+  "hypothesis": "A malformed or invalid decimal value in one or more messages on the 'invoices.created' Kafka topic is causing repeated deserialization/conversion failures (decimal.ConversionSyntax) in the toy-billrun consumer. The consumer is nack-requeuing the offending message(s), creating a poison-pill loop that drives consumer lag and blocks downstream invoice processing.",
+  "seconds": 45.81,
+  "diagnosis": {
+    "root_cause": "A single malformed message (m-000108) on the 'invoices.created' Kafka topic contains an invalid decimal value, causing repeated deserialization failures (decimal.ConversionSyntax) in the toy-billrun consumer; because the consumer nack-requeues the message on each failure, it creates a poison-pill loop that blocks all downstream invoice processing and grows consumer lag.",
+    "evidence": [
+      "ERROR log repeated 27 times in ~13 seconds (02:55:43→02:55:56): toy-billrun failed to process message m-000108 with 'InvalidOperation: [<class decimal.ConversionSyntax>]' and nack requeue=true, confirming the same single message is being retried in a tight loop.",
+      "WARN log showing consumer lag on invoices.created with depth=111 and oldest_age_s=10.0, indicating the poison-pill loop is blocking the consumer from advancing the offset and causing a backlog of at least 111 unprocessed messages."
+    ],
+    "affected_services": [
+      "toy-billrun"
+    ],
+    "confidence": "high",
+    "timeline": "1. A message (m-000108) containing a malformed/invalid decimal field is published to the 'invoices.created' Kafka topic. 2. Starting at 02:55:43, the toy-billrun consumer attempts to deserialize/process m-000108 and throws a decimal.ConversionSyntax InvalidOperation error. 3. The consumer's error handler issues a nack with requeue=true, returning the message to the head of the queue. 4. The consumer immediately re-consumes and re-fails on the same message — this cycle repeats at least 27 times through 02:55:56 (~13 seconds). 5. Because the consumer cannot advance past m-000108, all subsequent messages are blocked, driving consumer lag to depth=111 (oldest message age ~10 seconds). 6. Downstream invoice processing is effectively halted for the duration of the loop."
+  },
+  "calls": 5,
+  "tokens_in": 3758,
+  "tokens_out": 2206,
+  "cost_total_pi": 0.044364,
+  "list_usd": 0.04436,
+  "auto_score": true
+}

@@ -76,6 +76,17 @@ def _truncate(text: str, limit: int = MAX_SECTION_TEXT) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
+def _escape_slack(text: str) -> str:
+    """Escape Slack control entities; templates do not use Slack link/mention syntax."""
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def _fit_text(obj: dict) -> dict:
+    if obj.get("type") == "mrkdwn":
+        return {**obj, "text": _truncate(_escape_slack(obj["text"])), "verbatim": True}
+    return {**obj, "text": _truncate(obj["text"])}
+
+
 def _fit_blocks(blocks: list[dict] | None) -> list[dict] | None:
     """Ajusta blocos aos limites da API: texto de section/field e nº de blocos.
 
@@ -89,10 +100,14 @@ def _fit_blocks(blocks: list[dict] | None) -> list[dict] | None:
         block = dict(block)
         text = block.get("text")
         if isinstance(text, dict) and isinstance(text.get("text"), str):
-            block["text"] = {**text, "text": _truncate(text["text"])}
+            block["text"] = _fit_text(text)
+        if isinstance(block.get("elements"), list):
+            block["elements"] = [
+                _fit_text(e) if "text" in e else e for e in block["elements"]
+            ]
         if isinstance(block.get("fields"), list):
             block["fields"] = [
-                {**f, "text": _truncate(f["text"])}
+                _fit_text(f)
                 if isinstance(f, dict) and isinstance(f.get("text"), str)
                 else f
                 for f in block["fields"]
@@ -285,9 +300,11 @@ class SlackNotifier:
 
         async def _send() -> Any:
             return await self._client.chat_postMessage(  # type: ignore[union-attr]
+                unfurl_links=False,
+                unfurl_media=False,
                 channel=self._channel,
                 blocks=_fit_blocks(blocks),
-                text=f"Incident {cid}: Diagnosing...",
+                text=_escape_slack(f"Incident {cid}: Diagnosing..."),
             )
 
         response = await self._send_with_retry(
@@ -327,10 +344,14 @@ class SlackNotifier:
 
         async def _send() -> Any:
             return await self._client.chat_update(  # type: ignore[union-attr]
+                unfurl_links=False,
+                unfurl_media=False,
                 channel=channel_id,
                 ts=ts,
                 blocks=_fit_blocks(blocks),
-                text=f"Incident {cid}: Processing stage {event.node_name}...",
+                text=_escape_slack(
+                    f"Incident {cid}: Processing stage {event.node_name}..."
+                ),
             )
 
         await self._send_with_retry(
@@ -345,9 +366,9 @@ class SlackNotifier:
         # O text é o que a notificação, a prévia e o leitor de tela mostram:
         # tem de dizer o mesmo que os blocos (pré-PR em 35b958d).
         if event.data.get("no_incident"):
-            fallback_text = f"No incident detected: {cid}"
+            fallback_text = _escape_slack(f"No incident detected: {cid}")
         else:
-            fallback_text = f"Incident {cid}: Diagnosis complete"
+            fallback_text = _escape_slack(f"Incident {cid}: Diagnosis complete")
 
         if self._dry_run:
             log.info(
@@ -367,6 +388,8 @@ class SlackNotifier:
         async def _send() -> None:
             if ts:
                 await self._client.chat_update(  # type: ignore[union-attr]
+                    unfurl_links=False,
+                    unfurl_media=False,
                     channel=channel_id,
                     ts=ts,
                     blocks=_fit_blocks(blocks),
@@ -374,6 +397,8 @@ class SlackNotifier:
                 )
             else:
                 await self._client.chat_postMessage(  # type: ignore[union-attr]
+                    unfurl_links=False,
+                    unfurl_media=False,
                     channel=self._channel,
                     blocks=_fit_blocks(blocks),
                     text=fallback_text,
@@ -435,16 +460,20 @@ class SlackNotifier:
         async def _send() -> None:
             if ts:
                 await self._client.chat_update(  # type: ignore[union-attr]
+                    unfurl_links=False,
+                    unfurl_media=False,
                     channel=channel_id,
                     ts=ts,
                     blocks=_fit_blocks(blocks),
-                    text=f"Incident {cid}: Pipeline failed",
+                    text=_escape_slack(f"Incident {cid}: Pipeline failed"),
                 )
             else:
                 await self._client.chat_postMessage(  # type: ignore[union-attr]
+                    unfurl_links=False,
+                    unfurl_media=False,
                     channel=self._channel,
                     blocks=_fit_blocks(blocks),
-                    text=f"Incident {cid}: Pipeline failed",
+                    text=_escape_slack(f"Incident {cid}: Pipeline failed"),
                 )
 
         await self._send_with_retry(
@@ -592,6 +621,40 @@ class SlackNotifier:
             },
         ]
 
+    async def post_prediction_event(
+        self, event_type: str, data: dict, *, color: str
+    ) -> None:
+        """Evento de predição do app HTTP (AIOPS-P2 item 1).
+
+        Mesmo caminho dos outros envios: unfurl desligado, ``text`` escapado e
+        blocos com mrkdwn escapado/verbatim via ``_fit_blocks``.
+        """
+        blocks = self._build_prediction_blocks(data)
+        incident_id = data.get("incident_id", "unknown")
+        if self._dry_run:
+            log.info(
+                "slack.dry_run",
+                action="prediction_event",
+                event_type=event_type,
+                correlation_id=incident_id,
+                blocks=blocks,
+            )
+            return
+        if self._client is None:
+            return
+        await cast(AsyncWebClient, self._client).chat_postMessage(
+            unfurl_links=False,
+            unfurl_media=False,
+            channel=self._channel,
+            attachments=[{"color": color, "blocks": _fit_blocks(blocks)}],
+            text=_escape_slack(f"Prediction event: {event_type}"),
+        )
+        log.info(
+            "slack.prediction_sent",
+            event_type=event_type,
+            correlation_id=incident_id,
+        )
+
     async def _post_prediction_message(self, event: LifecycleEvent) -> None:
         """Envia mensagem Slack para eventos prediction.warning, alert e critical."""
         blocks = self._build_prediction_blocks(event.data)
@@ -616,8 +679,10 @@ class SlackNotifier:
 
         async def _send() -> None:
             await cast(AsyncWebClient, self._client).chat_postMessage(
+                unfurl_links=False,
+                unfurl_media=False,
                 channel=self._channel,
-                text=f"{event.event_type}: {scenario}",
+                text=_escape_slack(f"{event.event_type}: {scenario}"),
                 attachments=[{"color": color, "blocks": _fit_blocks(blocks)}],
             )
 
@@ -639,8 +704,10 @@ class SlackNotifier:
 
         async def _send() -> None:
             await self._client.chat_postMessage(  # type: ignore[union-attr]
+                unfurl_links=False,
+                unfurl_media=False,
                 channel=self._channel,
-                text=f"Incident resolved: {scenario}",
+                text=_escape_slack(f"Incident resolved: {scenario}"),
                 attachments=[
                     {"color": "#2eb886", "blocks": _fit_blocks(blocks)}
                 ],  # verde
@@ -724,9 +791,11 @@ class SlackNotifier:
 
         async def _send() -> None:
             await self._client.chat_postMessage(  # type: ignore[union-attr]
+                unfurl_links=False,
+                unfurl_media=False,
                 channel=self._channel,
                 blocks=_fit_blocks(blocks),
-                text=f"Diagnosis {cid}: {status}",
+                text=_escape_slack(f"Diagnosis {cid}: {status}"),
             )
 
         await self._send_with_retry(

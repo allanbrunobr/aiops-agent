@@ -92,6 +92,8 @@ def create_webhook_app() -> FastAPI:
         engine=engine,
         config=config,
         notifier=notifier,
+        # AIOPS-100: local card drafts (markdown) when AIOPS_DRAFT_DIR is set
+        draft_dir=os.environ.get("AIOPS_DRAFT_DIR") or None,
     )
 
     # Mount the webhook router

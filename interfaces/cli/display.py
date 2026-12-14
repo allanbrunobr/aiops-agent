@@ -11,6 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from rich.markup import escape
 from rich.panel import Panel
 from rich.rule import Rule
 from rich.table import Table
@@ -72,17 +73,16 @@ def print_summary(
     console.print(Rule("[bold]Summary[/bold]", style="cyan"))
     console.print()
 
-    success = result.get("success", False)
-    awaiting_human = _requires_human(safety_result, remediation_result)
-    if awaiting_human:
-        status_icon = "[bold yellow]AWAITING HUMAN[/bold yellow]"
-    elif _no_incident(result):
-        # Janela saudável sai com exit 0; UNRESOLVED em vermelho contradizia.
-        status_icon = "[bold green]NO INCIDENT[/bold green]"
-    elif success:
-        status_icon = "[bold green]RESOLVED[/bold green]"
-    else:
-        status_icon = "[bold red]UNRESOLVED[/bold red]"
+    terminal = result.get("terminal_state")
+    if terminal is None:  # Legacy callers without a V1 state.
+        if _requires_human(safety_result, remediation_result):
+            terminal = "AWAITING_APPROVAL"
+        elif result.get("success") or _no_incident(result):
+            terminal = "RESOLVED"
+        else:
+            terminal = "FAILED"
+    color = {"RESOLVED": "green", "AWAITING_APPROVAL": "yellow"}.get(terminal, "red")
+    status_icon = f"[bold {color}]{terminal}[/bold {color}]"
 
     table = Table(title="Incident Response Summary", border_style="cyan")
     table.add_column("Stage", style="bold")
@@ -273,9 +273,11 @@ def display_results(state: IncidentState, compact: bool = False) -> None:
     if diagnosis:
         console.print(
             Panel(
-                f"[bold]Root Cause:[/bold] {diagnosis.get('root_cause', 'Unknown')}\n"
-                f"[bold]Confidence:[/bold] {diagnosis.get('confidence', 'unknown')}\n"
-                f"[bold]Evidence:[/bold] {', '.join(diagnosis.get('evidence', [])[:3])}",
+                # AIOPS-P2 item 2: dado de telemetria/LLM sem markup Rich ativo.
+                f"[bold]Root Cause:[/bold] {escape(str(diagnosis.get('root_cause', 'Unknown')))}\n"
+                f"[bold]Confidence:[/bold] {escape(str(diagnosis.get('confidence', 'unknown')))}\n"
+                f"[bold]Evidence:[/bold] "
+                f"{escape(', '.join(str(e) for e in diagnosis.get('evidence', [])[:3]))}",
                 title="Diagnosis Result",
                 border_style="green",
             )
