@@ -201,3 +201,55 @@ class TestBoundedBodyRead:
         assert sent["status"] == 413
         limit_chunks = router_mod.DEFAULT_MAX_PAYLOAD_BYTES // len(chunk)
         assert consumed <= limit_chunks + 2, f"leu {consumed} de {total_chunks} pedaços"
+
+
+class _JsonSpy:
+    """Substitui `json` no router para provar que o corpo não é parseado."""
+
+    def __init__(self):
+        self.calls = 0
+
+    def loads(self, *args, **kwargs):
+        self.calls += 1
+        return json.loads(*args, **kwargs)
+
+
+@pytest.mark.unit
+class TestWebhookAuthBeforeSource:
+    """Regressão pós-AIOPS-107: sem credencial nenhuma é 401, não 400."""
+
+    def _raw_post(self, monkeypatch, headers):
+        spy = _JsonSpy()
+        monkeypatch.setattr(router_mod, "json", spy)
+        resp = TestClient(_app()).post(
+            "/webhook", content=json.dumps(PAYLOAD), headers=headers
+        )
+        return resp, spy
+
+    def test_no_credential_and_no_source_header_is_401(self, monkeypatch):
+        resp, spy = self._raw_post(monkeypatch, {"Content-Type": "application/json"})
+        assert resp.status_code == 401
+        assert resp.json()["type"] == "urn:aiops:error:unauthorized"
+        assert spy.calls == 0
+
+    def test_invalid_bearer_without_source_header_is_401(self, monkeypatch):
+        resp, spy = self._raw_post(
+            monkeypatch,
+            {"Content-Type": "application/json", "Authorization": "Bearer nope"},
+        )
+        assert resp.status_code == 401
+        assert resp.json()["type"] == "urn:aiops:error:unauthorized"
+        assert spy.calls == 0
+
+    def test_unknown_alert_source_with_credential_is_400(self, monkeypatch):
+        resp, spy = self._raw_post(
+            monkeypatch,
+            {
+                "Content-Type": "application/json",
+                "Alert-Source": "nao-suportada",
+                "Authorization": f"Bearer {TOKEN}",
+            },
+        )
+        assert resp.status_code == 400
+        assert resp.json()["type"] == "urn:aiops:error:unsupported-source"
+        assert spy.calls == 0
