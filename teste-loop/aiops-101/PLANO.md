@@ -1,3 +1,5 @@
+Nota de higiene (AIOPS-VIT, 13/12/2026): nomes de máquinas, terminais e containers de outros projetos trocados por termos genéricos; conteúdo técnico inalterado; versão original no histórico do git.
+
 # AIOPS-101 — PLANO (fase de plano, nada implementado)
 
 Card: "Tratar texto de alerta e respostas de API como dados não confiáveis (teste de prompt injection)".
@@ -24,7 +26,7 @@ Por quê:
   supervisor; nada foi mesclado nesta fase.
 - Se o supervisor não quiser integrar p01 agora: começar em 113 e deixar os commits 8–9 (Slack) para depois.
 
-**Atualização (revisão term_066259f6):** o supervisor fez o merge local das duas bases: `513194f` (merge de
+**Atualização (revisão do terminal de revisão):** o supervisor fez o merge local das duas bases: `513194f` (merge de
 ef86960) e `9cab96e` (merge de 84df2f6), sem push. A implementação parte de `9cab96e`. Daqui em diante, os
 caminhos com prefixo `113:`/`p01:` valem também para o HEAD do branch.
 

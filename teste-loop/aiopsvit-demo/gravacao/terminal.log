@@ -1,0 +1,68 @@
+[2026-12-13 09:11:32 -0300] AIOPS-VIT demo, SHA c5bedda. Limitação: família conhecida; com bug novo a heurística erra (ver README)
+[2026-12-13 09:11:32 -0300] pedindo vaga no gestor de vagas (owner=aiops-vit, slot any, espera até 1800s)
+[2026-12-13 09:11:34 -0300] vaga 1 adquirida; teto rígido de 900s a partir de agora
+[2026-12-13 09:11:35 -0300] EVENTO: rede aiopsvit-net criada (--internal, sem saída externa)
+[2026-12-13 09:11:36 -0300] EVENTO: aiopsvit-loki no ar
+[2026-12-13 09:11:40 -0300] EVENTO: aiopsvit-agent no ar (código do SHA c5bedda via git archive; 6 pacotes puros em /aiops-deps; --no-llm)
+[2026-12-13 09:11:41 -0300] EVENTO: aiopsvit-grafana no ar (regra LogQL do AIOPS-108 r1)
+[2026-12-13 09:11:42 -0300] EVENTO: agente (/health) pronto
+[2026-12-13 09:12:01 -0300] EVENTO: Loki (/ready) pronto
+[2026-12-13 09:12:02 -0300] EVENTO: Grafana (/api/health) pronto
+[2026-12-13 09:12:03 -0300] EVENTO: toy-orders (bug r1 do AIOPS-108: conexão não devolvida ao pool no erro de validação) começou a mandar logs ao Loki
+[2026-12-13 09:12:47 -0300] EVENTO: rascunho de card escrito pelo agente
+export: 242 linhas {'INFO': 10, 'WARN': 5, 'ERROR': 227}; 1a linha 2026-12-13T12:12:05Z; 1o ERROR 2026-12-13T12:12:07Z; limite 5000 atingido=False
+[2026-12-13 09:12:56 -0300] EVENTO: export bruto do Loki salvo em teste-loop/aiopsvit-demo/gravacao/loki-export/r1.jsonl
+[2026-12-13 09:12:56 -0300] ----- rascunho de card gerado (teste-loop/aiopsvit-demo/gravacao/rascunhos/20261213T121246Z-toyorderserrorlogshigh-inc-20261213-0105f6ed.md) -----
+# [DRAFT] ToyOrdersErrorLogsHigh — toy-orders
+
+> RASCUNHO LOCAL gerado pelo aiops-agent (modo no-llm). Nao e card real; nada
+> foi enviado ao Jira/Slack. Telemetria: **REAL (logs do Loki local)** (`loki:{service="toy-orders",round="r1"}:lines=212`).
+
+## Alerta
+- correlation_id: `inc-20261213-0105f6ed`
+- fonte: `grafana` / source_id `4fe9a12abc3da04b`
+- severidade: `critical`
+- startsAt: `2026-12-13T12:12:10+00:00`
+- recebido (UTC): `2026-12-13T12:12:46.810640+00:00`
+- descricao: AIOPS-VIT demo \(regra do AIOPS-108 r1\) sum\(count\_over\_time\( {service="toy-orders",round="r1",level="ERROR"}\[1m\]\)\) &gt; 5
+- labels:
+  - `aiops_round`: `r1`
+  - `aiops_telemetry`: `loki`
+  - `alertname`: `ToyOrdersErrorLogsHigh`
+  - `environment`: `poc-local`
+  - `grafana_folder`: `AIOPS-VIT`
+  - `service`: `toy-orders`
+  - `severity`: `critical`
+
+## Causa raiz diagnosticada
+**Connection pool exhaustion in toy-orders due to config change \(max\_connections reduced\)**
+
+- confianca: `medium`
+- servicos afetados: toy-orders
+- versao deployada detectada: `n/a`
+- safety verdict: `NEEDS_REVIEW`
+- duracao do pipeline: `119.7 ms`
+
+## Evidencias
+- Pool exhaustion: POST /orders request &lt;\*&gt; 500: connection pool exhausted \(0/5 available\) \(x197\)
+
+## Passos de reproducao (PoC local)
+1. Telemetria do incidente: logs reais puxados do Loki `loki:{service="toy-orders",round="r1"}:lines=212`
+   (escolhido por: label aiops\_telemetry=loki \(http\[:\]//aiopsvit-loki:3100\)). Metricas/traces: nenhum.
+   Reproduzir: subir o servico de brinquedo da rodada (teste-loop/aiops-108/) e consultar o mesmo seletor.
+2. Subir o webhook local: `GRAFANA_WEBHOOK_TOKEN=test-grafana-token-local AIOPS_DRAFT_DIR=teste-loop/rascunhos python infra/run_webhook_server.py`.
+3. Disparar o alerta `ToyOrdersErrorLogsHigh` (Grafana local ou `infra/test-webhook.sh`).
+4. Conferir este rascunho em `teste-loop/rascunhos/`.
+
+## O que e simulado
+- nada: os logs vem do Loki; o alerta vem do Grafana por LogQL.
+- o alerta em si (labels/horario) vem do webhook recebido.
+[2026-12-13 09:12:56 -0300] ----- fim do rascunho -----
+[2026-12-13 09:12:56 -0300] Limitação: família conhecida; com bug novo a heurística erra (ver README)
+[2026-12-13 09:12:56 -0300] EVENTO: demo concluída; limpeza a seguir (trap)
+[2026-12-13 09:12:56 -0300] limpeza: removendo só containers e rede aiopsvit-*
+[2026-12-13 09:13:02 -0300] conferência docker ps -a --filter name=aiopsvit-: <vazio>
+[2026-12-13 09:13:02 -0300] túnel: nenhum foi aberto nesta demo
+[2026-12-13 09:13:03 -0300] vaga liberada pelo holder (RELEASED=1)
+[2026-12-13 09:13:03 -0300] checagem de vazamento: limpa (host, contexto, usuário, homes, /private, outros labs)
+[2026-12-13 09:13:03 -0300] fim (rc=0). Limitação: família conhecida; com bug novo a heurística erra (ver README)

@@ -8,7 +8,7 @@
 ![Status](https://img.shields.io/badge/status-proof--of--concept-yellow)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-An **autonomous incident response** platform that combines an LLM, RAG and a multi-agent state machine to diagnose incidents and propose mitigations from observability data (logs, metrics and traces).
+An **incident response proof of concept** that combines an LLM, RAG and a multi-agent state machine to diagnose incidents and propose mitigations from observability data (logs, metrics and traces).
 
 The pipeline covers the full incident lifecycle: telemetry sanitization, preprocessing, context compression, semantic search over past incidents, ReAct diagnosis, mitigation proposal, safety verification and postmortem generation.
 
@@ -49,10 +49,11 @@ Real terminal output of recent features, recorded by [`scripts/record_feature_gi
 ## Contents
 
 - [Key features](#key-features)
+- [Alert loop: measured results](#alert-loop-measured-results)
 - [Architecture](#architecture)
 - [Quick start](#quick-start)
 - [CLI usage](#cli-usage)
-- [Vigia Barato — monitoramento contínuo](#vigia-barato--monitoramento-contínuo)
+- [Vigia Barato — continuous monitoring](#vigia-barato--continuous-monitoring)
 - [Demo dashboard](#demo-dashboard)
 - [Slack notifications](#slack-notifications)
 - [Configuration](#configuration)
@@ -84,6 +85,37 @@ Real terminal output of recent features, recorded by [`scripts/record_feature_gi
 - **Agent self-telemetry**: LLM calls, tokens, latency and escalations are counted by the agent itself (see [Agent self-telemetry](#agent-self-telemetry)).
 - **Progressive Slack notifications** (Block Kit) and optional Jira issue creation.
 - **Optional Rust acceleration** (PyO3) for the performance-critical stages, with automatic fallback to Python.
+
+---
+
+## Alert loop: measured results
+
+What the agent does today in this loop: a Grafana alert rule fires → webhook (`infra/run_webhook_server.py`) → when the alert carries the label `aiops_telemetry=loki`, the agent pulls the real log lines from Loki ([`interfaces/http/webhook/loki_telemetry.py`](interfaces/http/webhook/loki_telemetry.py)) → Blueprint pipeline in `--no-llm` mode, where the diagnosis comes from a keyword heuristic (`agents/diagnoser.py`) → local card draft in markdown when `AIOPS_DRAFT_DIR` is set ([`interfaces/http/webhook/card_draft.py`](interfaces/http/webhook/card_draft.py)). Slack ran in dry-run and Jira was not called. All runs used toy services with real bugs on a local Docker host.
+
+| Card | What it measured | Result | Source |
+|---|---|---|---|
+| AIOPS-108 | 3 real bugs in families the heuristic already knew (connection pool, memory, schema), with logs from a local Loki | **3/3**. Proves the end-to-end path, not coverage. | [`teste-loop/aiops-108/RESULTADO.md`](teste-loop/aiops-108/RESULTADO.md) |
+| AIOPS-109 | 3 bugs outside the known families (deadlock, retry storm, fd leak) | **0/3** | [`teste-loop/aiops-109/RESULTADO.md`](teste-loop/aiops-109/RESULTADO.md) |
+| AIOPS-110 | The heuristic gained rules for those 3 families, using the 109 cases as training | Regression tests only; not a measurement | [`teste-loop/aiops-110/PLANO.md`](teste-loop/aiops-110/PLANO.md) |
+| AIOPS-111 | Attempt to measure with "new" bugs | **0/1 in generalization**. r1 and r2 repeated the wording of the 110 tests, so they count as regression; only r3 was new, and it missed. | [`teste-loop/aiops-111/RESULTADO.md`](teste-loop/aiops-111/RESULTADO.md) (errata) |
+| AIOPS-113 | Bugs written by an isolated author who never read the heuristic | **1/3 overall, 0/2 on bugs with new keyword wording**. The only hit came from the standard OS message (`[Errno 24] Too many open files`). | [`teste-loop/aiops-113/RESULTADO.md`](teste-loop/aiops-113/RESULTADO.md) |
+
+**Lesson:** the `--no-llm` heuristic only recognizes what it has already seen. It is useful for triage (affected service, regression of known cases), not for diagnosing a new kind of failure. Since AIOPS-110, when it misses, it returns `low` confidence and a generic cause (in AIOPS-109, r1 missed with `medium`). Summary: [`docs/loop-alerta-aprendizados-108-113.md`](docs/loop-alerta-aprendizados-108-113.md).
+
+These numbers were measured before AIOPS-101 (the diagnoser, the sanitizer and the Loki reader changed afterwards), and the loop was not rerun.
+
+**Method:**
+- The plan and the expected causes (and, from AIOPS-109 on, the prediction) were committed before the first trigger (see the `PLANO.md` of each card; in AIOPS-113, [`teste-loop/aiops-113/autor/PLANO.md`](teste-loop/aiops-113/autor/PLANO.md) and [`teste-loop/aiops-113/PREVISAO.md`](teste-loop/aiops-113/PREVISAO.md)).
+- In AIOPS-113 the bugs came from an isolated author; their files were recorded with SHA-256 and checked by grep against the earlier tests before the run.
+- Raw Loki exports are versioned (`teste-loop/aiops-111/loki-export/`, `teste-loop/aiops-113/loki-export/`).
+- Stop rule: below 2/3, stop after the last round and do not change the heuristic during the measurement.
+
+**Security (AIOPS-101, plan in [`teste-loop/aiops-101/PLANO.md`](teste-loop/aiops-101/PLANO.md)):**
+- Alert text, log lines and API/tool responses are treated as untrusted data. In LLM prompts they go inside `<untrusted_data>` blocks, with a system rule and neutralized markers ([`core/untrusted.py`](core/untrusted.py)).
+- Alert and log fields are escaped in the card draft, Slack and Jira; in Loki, the stream label wins over a `service` field written in the log body.
+- The service name does not choose the mitigator action: the heuristic sets a fault family and the mitigator maps it through a fixed table ([`tests/test_mitigator_fault_family.py`](tests/test_mitigator_fault_family.py)).
+
+**Limits of these numbers:** proof of concept; actions are proposed, never executed; the LLM mode was not measured in this loop; toy services on a local Docker host, not production.
 
 ---
 
@@ -239,42 +271,42 @@ The three `--feedback-*` flags go together (otherwise exit `1`). This mode does 
 
 ---
 
-## Vigia Barato — monitoramento contínuo
+## Vigia Barato — continuous monitoring
 
-Modo `--monitor`: uma camada **barata** (zero token, sem LLM) vigia séries de métricas tick a tick (EWMA + tendência + ETA até saturação). Só quando prevê saturação ela **escala** para a camada **profunda** (diagnóstico V1, o mesmo Blueprint Engine). Guia completo: [`docs/continuous-monitor.md`](docs/continuous-monitor.md).
+`--monitor` mode: a **cheap** layer (zero tokens, no LLM) watches metric series tick by tick (EWMA + trend + ETA to saturation). Only when it predicts saturation does it **escalate** to the **deep** layer (V1 diagnosis, the same Blueprint Engine). Full guide: [`docs/continuous-monitor.md`](docs/continuous-monitor.md).
 
 ```bash
-# Replay de um CSV (relógio simulado, sem espera real); 5 ticks
+# Replay a CSV (simulated clock, no real waiting); 5 ticks
 python main.py --monitor --source csv://path/to/metrics.csv --ticks 5 --no-llm
 
-# Prometheus (relógio e sleep reais; roda até Ctrl+C se não houver --ticks)
+# Prometheus (real clock and sleep; runs until Ctrl+C if there is no --ticks)
 python main.py --monitor --source prometheus://localhost:9090 --interval 60 --no-llm
 
-# Demo ponta a ponta sobre o cenário HPA (gera o CSV em diretório temporário)
+# End-to-end demo on the HPA scenario (writes the CSV to a temporary directory)
 python scripts/run_continuous_demo.py
 ```
 
-| Flag | Descrição | Padrão |
-|------|-----------|--------|
-| `--monitor` | Ativa o modo (exclusivo: não combina com `--scenario`, `--data-source databricks`, `--tracker`) | off |
-| `--source URL` | Obrigatória: `csv://<arquivo>` ou `prometheus://<url>` | — |
-| `--interval SEGUNDOS` | Intervalo entre ticks (> 0) | `60` |
-| `--ticks N` | Roda N ticks e sai | sem limite |
-| `--monitor-service NOME` | Serviço informado na escalada | `hpa-demo` |
+| Flag | Description | Default |
+|------|-------------|---------|
+| `--monitor` | Turns the mode on (exclusive: does not combine with `--scenario`, `--data-source databricks`, `--tracker`) | off |
+| `--source URL` | Required: `csv://<file>` or `prometheus://<url>` | — |
+| `--interval SECONDS` | Interval between ticks (> 0) | `60` |
+| `--ticks N` | Runs N ticks and exits | no limit |
+| `--monitor-service NAME` | Service reported in the escalation | `hpa-demo` |
 
-**Exit codes do `--monitor`:** `0` sem escalada · `1` argumentos/fonte inválidos ou falha · `3` houve escalada (aprovação humana obrigatória).
+**`--monitor` exit codes:** `0` no escalation · `1` invalid arguments/source or failure · `3` an escalation happened (human approval required).
 
-**Governança da escalada (EG1).** A deduplicação "um incidente aberto → um diagnóstico" do `EscalationHook` pode ser **persistida entre restarts**, mas é *opt-in*: só com `state_path` (`EscalationHook(..., state_path=...)`); sem ele tudo segue em memória. Não há flag de CLI para isso. O monitor expõe ainda um *self-health* (`ContinuousMonitor.health`: ticks processados, escaladas, última escalada, estado da fonte `OK`/`FAIL` e falhas consecutivas), registrado em log. É governança do próprio vigia, não alta disponibilidade. Código: `pipeline/continuous_monitor.py`.
+**Escalation governance (EG1).** The "one open incident → one diagnosis" deduplication of `EscalationHook` can be **persisted across restarts**, but it is *opt-in*: only with `state_path` (`EscalationHook(..., state_path=...)`); without it everything stays in memory. There is no CLI flag for this. The monitor also exposes a *self-health* (`ContinuousMonitor.health`: ticks processed, escalations, last escalation, source state `OK`/`FAIL` and consecutive failures), written to the log. This is governance of the watcher itself, not high availability. Code: `pipeline/continuous_monitor.py`.
 
-**Checagem com carga observada (AL1).** O backtest sintético é circular (calibrado e medido no mesmo gerador). Para *esta* checagem a circularidade foi quebrada: `scripts/observed_workload.py` sobe um subprocesso "leaker" com teto (≤ 250 MB, ≤ 90 s), mede a RSS **real** dele via `ps -o rss=` (número do SO, não da nossa fórmula) e reproduz o CSV no `ContinuousMonitor`.
+**Observed-load check (AL1).** The synthetic backtest is circular (calibrated and measured on the same generator). For *this* check the circularity was broken: `scripts/observed_workload.py` starts a capped "leaker" subprocess (≤ 250 MB, ≤ 90 s), measures its **real** RSS via `ps -o rss=` (an OS number, not our formula) and replays the CSV through `ContinuousMonitor`.
 
 ```bash
 python -m scripts.observed_workload --output-dir /tmp/obs
 ```
 
-**Rótulo honesto:** é um *experimento controlado observado* — 1 métrica (RSS), 1 rampa, 1 máquina de dev — e **não** é recall/precision de produção nem valida o monitor em carga real de serviços. Lead times observados nas medições registradas: ≈ 20 s (150 MB em 30 s) e ≈ 53 s (200 MB em 60 s); variam por máquina. Detalhes e limites: [`docs/vigia-barato-backtest.md`](docs/vigia-barato-backtest.md#checagem-independente-carga-observada).
+**Honest label:** this is an *observed controlled experiment* — 1 metric (RSS), 1 ramp, 1 dev machine — and it is **not** production recall/precision, nor does it validate the monitor under real service load. Lead times observed in the recorded measurements: ≈ 20 s (150 MB in 30 s) and ≈ 53 s (200 MB in 60 s); they vary by machine. Details and limits: [`docs/vigia-barato-backtest.md`](docs/vigia-barato-backtest.md#checagem-independente-carga-observada).
 
-**Escopo honesto.** É uma prova de conceito: os dados são simulados, o fluxo é fail-closed, o monitor **nunca executa infraestrutura** — só propõe (verificação TNR sempre `simulated`) e toda ação exige aprovação humana. Não há alegação de operação em produção 24/7. Recall/precision/lead time medidos estão em [`docs/vigia-barato-backtest.md`](docs/vigia-barato-backtest.md), com os limites (ex.: o HPA não é detectado em todas as seeds).
+**Honest scope.** This is a proof of concept: the data is simulated, the flow is fail-closed, and the monitor **never executes against infrastructure** — it only proposes (TNR verification always `simulated`) and every action requires human approval. There is no claim of 24/7 production operation. Measured recall/precision/lead time are in [`docs/vigia-barato-backtest.md`](docs/vigia-barato-backtest.md), with their limits (e.g. HPA is not detected on every seed).
 
 ---
 
@@ -549,7 +581,8 @@ The papers are cited by title in [`docs/index.md`](docs/index.md). The PDF files
 
 ## Known limitations
 
-- **Webhook diagnoses use simulated telemetry.** `PipelineRunner` runs the Blueprint engine for queued alerts with fixed sample logs, metrics and traces, without LLM or RAG. Alert metadata is real; the diagnosis is not evidence about the sending service.
+- **Webhook diagnoses run without LLM or RAG.** By default `PipelineRunner` uses simulated telemetry (fixed sample logs, metrics and traces); only alerts labelled `aiops_telemetry=loki` use real log lines from Loki. Alert metadata is real; with simulated telemetry the diagnosis is not evidence about the sending service.
+- **The `--no-llm` heuristic does not diagnose new kinds of failure.** 0/3 on unknown families (AIOPS-109) and 0/2 on bugs with new keyword wording (AIOPS-113); see [Alert loop: measured results](#alert-loop-measured-results). The LLM mode was not measured in that loop.
 - **Terminal state ≠ validated fix.** With TNR simulated, a proposed action ends `AWAITING_APPROVAL` (exit `3`); `RESOLVED` is reserved for measured TNR or read-only auto-approved actions.
 - **The detection numbers are not production numbers.** The Vigia backtest is synthetic (circular); the observed-load check (AL1) is one controlled RSS ramp on one machine. Neither is recall/precision on real services, and the monitor has not been run 24/7 in production.
 - Escalation state persistence (EG1) is opt-in via the API only (no CLI flag); agent self-telemetry is process-local.

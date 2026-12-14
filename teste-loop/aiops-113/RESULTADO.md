@@ -1,6 +1,8 @@
+Nota de higiene (AIOPS-VIT, 13/12/2026): nomes de máquinas, terminais e containers de outros projetos trocados por termos genéricos; conteúdo técnico inalterado; versão original no histórico do git.
+
 # AIOPS-113 — RESULTADO (medição honesta, bugs de autor isolado)
 
-## ERRATA (revisão independente term_e62426de, 12/12: APROVADO COM RESSALVAS) — leia antes do resto
+## ERRATA (revisão independente do terminal de revisão de código, 12/12: APROVADO COM RESSALVAS) — leia antes do resto
 Seção acrescentada depois do commit `5ebda71`. O texto original continua abaixo.
 As únicas trocas inline foram 4 marcações que remetem a esta errata e a troca do nome
 dos containers de outros labs. Onde o texto original contradiz esta errata, vale a
@@ -8,11 +10,11 @@ errata. Nenhum container foi recriado e o código do autor não foi editado.
 
 ### E1 (P1). Teste instável do autor: `test_r2_leak_reaches_emfile` (substitui o D8)
 - O teste fica em `autor/test_toy_service.py:150` e espera `OSERROR 24` (EMFILE)
-  num subprocesso com `RLIMIT_NOFILE=64`. No M5 e no M1, ele recebeu **ECONNRESET
+  num subprocesso com `RLIMIT_NOFILE=64`. Na máquina de orquestração e no host Docker local, ele recebeu **ECONNRESET
   (errno 54)**, não EMFILE. Quem executou: o supervisor e o revisor de SCRIPT
-  (term_2f4fc741). O revisor de código (term_e62426de) não executou nada; só leu.
-- Execução no M1, em `5ebda71` (feita pelo supervisor e pelo revisor de script
-  term_2f4fc741, não por mim):
+  (terminal de revisão de script). O revisor de código (terminal de revisão de código) não executou nada; só leu.
+- Execução no host Docker local, em `5ebda71` (feita pelo supervisor e pelo revisor de script
+  no terminal de revisão de script, não por mim):
   - 1ª rodada dos testes do autor: **12 passed, 1 failed** (esse teste);
   - 2ª rodada com `--deselect` só desse teste: **12 passed, 1 deselected, EXIT=0**;
   - na mesma fila: unit **2235 passed**; toy 109/111 **17 passed**.
@@ -24,9 +26,9 @@ errata. Nenhum container foi recriado e o código do autor não foi editado.
   files` (os outros 2 são `delivery failed … channel=webhook: timed out`). O
   código do autor não foi editado.
 - **Correção do D8.** O D8 diz que os testes do autor "não rodaram aqui" e repete o
-  "13/13" do autor. Isso não vale mais. Os testes do autor rodaram no M1: 12/13, com
+  "13/13" do autor. Isso não vale mais. Os testes do autor rodaram no host Docker local: 12/13, com
   1 falha instável (a de cima). O "13/13" é só o relato do autor, no runner mínimo
-  dele (Python 3.15, M5). Este card não reproduziu esse número.
+  dele (Python 3.15, máquina de orquestração). Este card não reproduziu esse número.
 
 ### E2 (P2). "Redação inédita" vale para as palavras-chave, não para a estrutura
 - A coluna "Redação inédita" (seção "Separação") significa que o grep do supervisor
@@ -51,7 +53,7 @@ errata. Nenhum container foi recriado e o código do autor não foi editado.
 - "O total de cada export é igual ao número de linhas do stdout do toy": conferi com
   `docker logs … | grep -c .` antes de remover cada toy (582 / 3025 / 361). O stdout
   dos toys **não foi salvo** no repo, então só os exports dão para verificar.
-- "Restam os mesmos 20 containers de antes": vem de `docker ps -a | wc -l` no M1 na
+- "Restam os mesmos 20 containers de antes": vem de `docker ps -a | wc -l` no host Docker local na
   hora da limpeza. A listagem completa **não foi salva** no repo. Só há evidência
   registrada de que sobraram 0 containers e 0 redes `aiops113-*`.
 
@@ -67,7 +69,7 @@ errata. Nenhum container foi recriado e o código do autor não foi editado.
 Original do autor: `aiops-113-autor@07b63f5`. SHA-256: `toy_service.py` 20c9d3dd…680f,
 `test_toy_service.py` a80edcc5…c7e1, `PLANO.md` f69bebf1…8d08.
 
-## Fluxo (o do AIOPS-111, prefixo aiops113-, M1 via contexto `m1-docker`)
+## Fluxo (o do AIOPS-111, prefixo aiops113-, host Docker local via contexto docker)
 `aiops113-toy-rN` (python:3.12-slim, 256m, `toy_service.py` do autor COMO ESTÁ, só env
 `BUG`/`LOKI_URL`/`DURATION_S=150`; o shipper interno do autor faz o push) →
 `aiops113-loki` (3.7.11, 512m) → `aiops113-grafana` (13.0.2, 512m,
@@ -138,7 +140,7 @@ está em `agent-server.log`.
   `ruff` no PATH.
 - **D4. `.gitignore` ignora `*.md`**: os `.md` entram com `git add -f`, como no 111.
 - **D5. Pacotes do agente**: os mesmos 6 pacotes puros, agora do venv
-  `../analise/.venv` (Python 3.12): pydantic_settings 2.16.2 e slack_sdk 3.46.0. No 111
+  local (Python 3.12): pydantic_settings 2.16.2 e slack_sdk 3.46.0. No 111
   eram 2.16.3 e 3.47.0. Nenhum `.so`, nada fora da lista.
 - **D6. Launcher do agente reconstruído**: o do 111 não estava commitado. Usei o mesmo
   desenho (D4 do 111): `import run_webhook_server` com `PYTHONPATH=/aiops-deps:/aiops:/aiops/infra`
@@ -148,7 +150,7 @@ está em `agent-server.log`.
   permite. Nada mais no toy foi tocado.
 - **D8. [CORRIGIDO na errata E1] Testes do autor não rodaram aqui** (sem pytest no Python do sistema, sem
   instalar nada). O autor registrou 13/13 no runner mínimo dele. A suíte do repo
-  (`test_docs_consistency`, `test_silent_failures`) fica para a fila do M1. Conferi à
+  (`test_docs_consistency`, `test_silent_failures`) fica para a fila de testes local. Conferi à
   mão: nenhum `except: pass` em `.py` novo (não criei `.py` no repo) e nenhum
   "uvicorn" seguido de host:porta nos `.md`.
 - **D9. Python 3.11 na imagem do agente** (desvio já aceito).

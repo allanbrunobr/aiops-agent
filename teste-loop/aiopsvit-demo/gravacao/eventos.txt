@@ -1,0 +1,16 @@
+2026-12-13 09:11:35 -0300 | rede aiopsvit-net criada (--internal, sem saída externa)
+2026-12-13 09:11:36 -0300 | aiopsvit-loki no ar
+2026-12-13 09:11:40 -0300 | aiopsvit-agent no ar (código do SHA c5bedda via git archive; 6 pacotes puros em /aiops-deps; --no-llm)
+2026-12-13 09:11:41 -0300 | aiopsvit-grafana no ar (regra LogQL do AIOPS-108 r1)
+2026-12-13 09:11:42 -0300 | agente (/health) pronto
+2026-12-13 09:12:01 -0300 | Loki (/ready) pronto
+2026-12-13 09:12:02 -0300 | Grafana (/api/health) pronto
+2026-12-13 09:12:03 -0300 | toy-orders (bug r1 do AIOPS-108: conexão não devolvida ao pool no erro de validação) começou a mandar logs ao Loki
+{"timestamp": "2026-12-13T12:12:46.659511Z", "event": "webhook.accepted", "alert_title": "ToyOrdersErrorLogsHigh", "service": "toy-orders"}
+{"timestamp": "2026-12-13T12:12:46.687858Z", "event": "pipeline.telemetry_fixture", "telemetry_source": "loki:{service=\"toy-orders\",round=\"r1\"}:lines=212"}
+{"timestamp": "2026-12-13T12:12:46.808260Z", "event": "pipeline.executed", "telemetry_source": "loki:{service=\"toy-orders\",round=\"r1\"}:lines=212", "root_cause": "Connection pool exhaustion in toy-orders due to config change (max_connections reduced)"}
+{"timestamp": "2026-12-13T12:12:46.810998Z", "event": "pipeline.card_draft_written", "path": "/aiops-drafts/20261213T121246Z-toyorderserrorlogshigh-inc-20261213-0105f6ed.md"}
+2026-12-13 09:12:47 -0300 | rascunho de card escrito pelo agente
+export: 242 linhas {'INFO': 10, 'WARN': 5, 'ERROR': 227}; 1a linha 2026-12-13T12:12:05Z; 1o ERROR 2026-12-13T12:12:07Z; limite 5000 atingido=False
+2026-12-13 09:12:56 -0300 | export bruto do Loki salvo em teste-loop/aiopsvit-demo/gravacao/loki-export/r1.jsonl
+2026-12-13 09:12:56 -0300 | demo concluída; limpeza a seguir (trap)

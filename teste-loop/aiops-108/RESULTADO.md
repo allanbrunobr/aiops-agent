@@ -1,3 +1,5 @@
+Nota de higiene (AIOPS-VIT, 13/12/2026): nomes de máquinas, terminais e containers de outros projetos trocados por termos genéricos; conteúdo técnico inalterado; versão original no histórico do git.
+
 # AIOPS-108 — RESULTADO
 
 - Plano e causas esperadas: `teste-loop/aiops-108/PLANO.md`
@@ -5,7 +7,7 @@
   - adendo de arquitetura no commit `9bff454` (16:28 -03), antes do 1º disparo
     (16:29:47). O adendo não muda os bugs, as causas nem o critério.
 - Disparos: 16:29:47 – 16:35:06 -03, em sequência.
-- Modo: `no_llm=True`, `no_rag=True`. Tudo local no M1 (contexto `m1-docker`).
+- Modo: `no_llm=True`, `no_rag=True`. Tudo no host Docker local (contexto docker).
   Slack em dry-run, Jira não chamado, nenhum dado de produção.
 
 ## Fluxo que de fato rodou
@@ -15,7 +17,7 @@ regra LogQL `sum(count_over_time({service,round,level="ERROR"}[1m])) > 5`) →
 webhook → `aiops108-agent` (aiops-agent do worktree) → o agente consulta o Loki
 pelo nome (`http://aiops108-loki:3100/loki/api/v1/query_range`, seletor
 `{service,round}`, janela de 15 min) → pipeline no-llm → rascunho.
-Tudo dentro da rede `aiops108-net`. Nenhuma porta precisou ser exposta para o M5.
+Tudo dentro da rede `aiops108-net`. Nenhuma porta precisou ser exposta para a máquina de orquestração.
 
 ## Tabela de acertos
 
@@ -52,20 +54,20 @@ Conteúdo do Loki por serviço, conferido antes da limpeza (consulta de 1 h):
   roda quando nenhum padrão conhecido casa. Funcionou porque a mensagem do bug
   não contém "timeout", "memory" etc. Bastaria uma mensagem com uma dessas
   palavras para desviar o diagnóstico.
-- **D4. Arquitetura mudou em relação ao plano original.** O M1 recusa `ssh -L`
+- **D4. Arquitetura mudou em relação ao plano original.** O host Docker local recusa `ssh -L`
   (`permitopen`, "administratively prohibited"), então o agente não alcançava
-  o Loki a partir do M5. Por decisão do Allan, sem contornar a trava, o agente
-  passou a rodar no M1 em `aiops108-agent`. Registrado no adendo do PLANO antes
+  o Loki a partir da máquina de orquestração. Por decisão do Allan, sem contornar a trava, o agente
+  passou a rodar no host Docker local em `aiops108-agent`. Registrado no adendo do PLANO antes
   de disparar.
 - **D5. Python 3.11.** O `aiops108-agent` usou a imagem já presente
   `hybrid-rag-service-api:latest` (Python 3.11.18), mas o projeto declara
-  `>=3.12,<3.13`. Nenhuma imagem do M1 tinha todas as dependências em 3.12.
+  `>=3.12,<3.13`. Nenhuma imagem do host Docker local tinha todas as dependências em 3.12.
 - **D6. Pacotes copiados.** Seis pacotes puros, sem `.so`, foram copiados com
-  `docker cp` do venv do M5 para `/aiops-deps` (`PYTHONPATH`), com aprovação do
+  `docker cp` do venv da máquina de orquestração para `/aiops-deps` (`PYTHONPATH`), com aprovação do
   Allan: pydantic_settings 2.16.2, structlog 26.1.0, drain3 0.9.11,
   cachetools 4.2.1, jsonpickle 1.5.1, slack_sdk 3.46.0. Sem pip, sem download.
   Fora disso, as versões das bibliotecas vieram da imagem (pydantic 2.14.4,
-  fastapi 0.165.2, numpy 2.4.6), diferentes das do venv do M5.
+  fastapi 0.165.2, numpy 2.4.6), diferentes das do venv da máquina de orquestração.
 - **D7. Launcher do webhook.** O webhook subiu com `create_webhook_app()` +
   uvicorn em `0.0.0.0:47890` por um `python -c` de três linhas, porque
   `infra/run_webhook_server.py` fixa 127.0.0.1. Código do app inalterado.
@@ -74,7 +76,7 @@ Conteúdo do Loki por serviço, conferido antes da limpeza (consulta de 1 h):
 - **D9. Sem testes unitários.** Os arquivos novos (`loki_telemetry.py` e os
   ajustes em `pipeline_runner.py`/`card_draft.py`) não passaram pela suíte. A
   validação foi a execução ponta a ponta. A suíte, quando pedida, vai pela fila
-  do M1, com o script mostrado antes.
+  do host Docker local, com o script mostrado antes.
 - **D10. Arquivos .md ignorados pelo `.gitignore` (`*.md`).** Commitados com
   `git add -f`, como os do AIOPS-100.
 
@@ -97,17 +99,17 @@ Conteúdo do Loki por serviço, conferido antes da limpeza (consulta de 1 h):
   aiops108-loki (toy-r1 e toy-r2 já tinham sido removidos ao fim de cada rodada);
   `docker network rm aiops108-net`.
 - `docker ps -a --filter name=aiops108-` → 0 containers; rede aiops108 → 0.
-- lab-afya-grafana e lab-afya-loki seguiram `Up 41 hours`, sem nenhum toque.
-- Túnel `ssh -R` e webhook do M5 encerrados às 16:28. Diretório de staging em
+- Os containers de outros labs seguiram `Up 41 hours`, sem nenhum toque.
+- Túnel `ssh -R` e webhook da máquina de orquestração encerrados às 16:28. Diretório de staging em
   /tmp removido.
 - Nenhuma imagem baixada, nada instalado, nenhum push ou PR, nenhuma mensagem externa.
 
-## Errata e adendo pós-revisão (2026-12-11, após a revisão term_d53fcd88)
+## Errata e adendo pós-revisão (2026-12-11, após a revisão do terminal de revisão)
 Seção acrescentada depois do commit `7da1462`. O texto acima e o PLANO.md
 **não foram reescritos**: as correções ficam só aqui.
 
 ### E1. 1ª tentativa de subir o `aiops108-agent` falhou (omitida acima)
-A primeira subida do agente no M1 quebrou no import. Eu não tinha copiado o
+A primeira subida do agente no host Docker local quebrou no import. Eu não tinha copiado o
 pacote `application/` para dentro do container. Trecho do início de
 `teste-loop/aiops-108/agent-server.log`:
 
@@ -132,7 +134,7 @@ porque nenhum serviço de brinquedo estava no ar. O placar não muda.
 |---|---|---|
 | PLANO.md, linha 3 | "Escrito em: 2026-12-11 ~15:45 -03" | escrito antes do commit `3d09363` às **15:43:34 -03** (o "~15:45" ficou adiantado) |
 | PLANO.md, título do ADENDO 1 | "(16:3x -03, ANTES de qualquer disparo)" | commit `9bff454` às **16:28:34 -03**; o 1º disparo (subida do toy-r1) foi às 16:29:47, então "antes de qualquer disparo" vale |
-| RESULTADO.md, Limpeza | "Túnel `ssh -R` e webhook do M5 encerrados às 16:28" | encerrados logo antes do commit `fc743c1` (**16:27:47 -03**) |
+| RESULTADO.md, Limpeza | "Túnel `ssh -R` e webhook da máquina de orquestração encerrados às 16:28" | encerrados logo antes do commit `fc743c1` (**16:27:47 -03**) |
 
 Observação: os containers `aiops108-loki` e `aiops108-grafana` já estavam no ar
 quando o ADENDO 1 foi escrito (subiram depois de `78b6a54`). O ADENDO garante

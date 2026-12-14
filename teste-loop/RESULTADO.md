@@ -1,3 +1,5 @@
+Nota de higiene (AIOPS-VIT, 13/12/2026): nomes de máquinas, terminais e containers de outros projetos trocados por termos genéricos; conteúdo técnico inalterado; versão original no histórico do git.
+
 # AIOPS-100 — RESULTADO
 
 - Inicio: 2026-12-11 14:46:45 -03
@@ -74,30 +76,30 @@ telemetria real.
   (Bearer `test-grafana-token-local`) e 3 regras CSV deterministicas (38>10, 4800>1000, 100>90).
 
 ## Infra / ambiente (o que de fato aconteceu)
-- Antes de subir: `docker stats` sem nada pesado. lab-afya-grafana em 165MiB/512MiB,
+- Antes de subir: `docker stats` sem nada pesado. o Grafana de outro lab (containers de outros labs) em 165MiB/512MiB,
   memoria livre do sistema em 44%. Container com `--memory 512m --pull never`.
-- O `docker` deste shell usa o contexto `m1-docker` (ssh://m1-docker), ou seja,
-  o container rodou no **M1**, nao no M5. Consequencias:
-  - bind mount falhou (`mkdir /host_mnt/Users/...: permission denied`), entao usei
+- O `docker` deste shell usa um contexto docker via ssh, ou seja,
+  o container rodou no **host Docker local**, nao na máquina de orquestração. Consequencias:
+  - bind mount falhou (`mkdir /host_mnt/<caminho do host>/...: permission denied`), entao usei
     `docker create` + `docker cp` dos YAMLs de provisionamento;
-  - `host.docker.internal:47890` dentro do container aponta para o M1, onde nada
-    escutava. Abri um tunel reverso temporario `ssh -N -R 127.0.0.1:47890:127.0.0.1:47890 m1-docker`
-    (escutando so no loopback do M1) para o webhook do M5. O tunel foi encerrado no fim.
+  - `host.docker.internal:47890` dentro do container aponta para o host Docker local, onde nada
+    escutava. Abri um tunel reverso temporario `ssh -N -R 127.0.0.1:47890:127.0.0.1:47890 <host Docker local>`
+    (escutando so no loopback do host Docker local) para o webhook da máquina de orquestração. O tunel foi encerrado no fim.
   - A primeira rodada de notificacoes do Grafana (17:50:50Z) se perdeu por isso;
     os alertas chegaram no reenvio do grupo seguinte (17:52:44Z).
-- Python: reusei o venv existente `../analise/.venv` (Python 3.12). Nada instalado.
+- Python: reusei o venv local existente (Python 3.12). Nada instalado.
   Esse venv nao tem pytest, entao **nao rodei testes unitarios**. A validacao foi um
   smoke test do `PipelineRunner` + a execucao real ponta a ponta.
-- Limpeza: `docker rm -f aiops100-grafana` (so ele). lab-afya-grafana seguiu `Up`.
+- Limpeza: `docker rm -f aiops100-grafana` (so ele). Os containers de outros labs seguiram `Up`.
   Servidor webhook e tunel encerrados.
 - Nenhuma imagem baixada, nenhum push, nenhuma mensagem enviada.
 
 ## Perguntas para o Allan (nao bloqueiam este resultado)
 1. Proximo passo para o resultado valer de verdade: telemetria real em vez de fixture.
-   Opcoes: (a) puxar logs do Loki local (lab-afya-loki) pelo `service` do alerta;
+   Opcoes: (a) puxar logs do Loki local (o Loki dos containers de outros labs) pelo `service` do alerta;
    (b) bug injetado de verdade num servico de brinquedo que emita logs no Loki;
    (c) parar aqui (o PoC so prova o encanamento).
    **Recomendada: (b)**, porque prova diagnostico de telemetria nunca vista, e nao
    so casamento de palavra-chave num cenario conhecido.
-2. Testes unitarios dos arquivos tocados: rodar pela fila do M1 (`ci-slot.sh`) ou
-   instalar pytest no venv local? **Recomendada: fila do M1**, quando voce pedir.
+2. Testes unitarios dos arquivos tocados: rodar pela fila de testes local (`ci-slot.sh`) ou
+   instalar pytest no venv local? **Recomendada: fila de testes local**, quando voce pedir.

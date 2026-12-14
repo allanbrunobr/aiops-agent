@@ -1,0 +1,11 @@
+sha=c5bedda
+image grafana/loki:3.7.11 sha256:d19c30c3537546ddcc49f437eeb70d730e9eae7f87abeadd97fab83a1cd8844b
+image grafana/grafana-oss:13.0.2 sha256:072d3db0101e9fa5776fa9c454d8221994aeedf43e9abebe6652f42bf19bdc59
+image hybrid-rag-service-api:latest sha256:65a82907b50be97ad256f97c94079f48326aff7eb60a2c51f3a9bd880dc8fac3
+pkg cachetools-4.2.1.dist-info
+pkg drain3-0.9.11.dist-info
+pkg jsonpickle-1.5.1.dist-info
+pkg pydantic_settings-2.16.2.dist-info
+pkg slack_sdk-3.46.0.dist-info
+pkg structlog-26.1.0.dist-info
+toy_sha256 6900d24949582a6ce64b4d3f9087a2874cd12b0eedc3f63ce10687918302b43b
