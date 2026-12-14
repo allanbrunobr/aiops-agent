@@ -1,6 +1,7 @@
 # AIOPS-114 (provisório) — RESULTADO: modo LLM vs heurística
 
-Rodado em 13/12/2026, de 19:13 a 19:44 (-03). PLANO: 169e279. Código medido: e78a882.
+Rodado em 13/12/2026 (-03). Pelo ledger, a 1ª chamada foi às 19:12:50 e a última às 19:33:09.
+PLANO: 169e279. Código medido: e78a882.
 Modelo: `claude-code/claude-sonnet-4-6`, pela assinatura, via `PiLLMClient` (pi `-p --mode json`).
 Arquitetura: replay dos exports brutos do Loki, na máquina de orquestração.
 
@@ -56,6 +57,9 @@ uma a uma as 16 rodadas válidas, e todas batem com a pontuação automática.
   frase muda, o mecanismo não.
 - **109-r1 e 109-r3:** uma rodada inválida em cada (D6). Entre as válidas, o veredito
   não muda (0/2 e 2/2).
+- **As 2 inválidas não mudam o placar por maioria.** No 109-r1, mesmo que a inválida
+  tivesse acertado, seriam 1/3 (< 2): continua ERRA. No 109-r3, as 2 válidas já somam
+  2 acertos: continua ACERTA, seja qual for a terceira.
 - Chamadas por diagnóstico: de 4 a 12 (mediana 7). Tempo: de 45,8 a 99,5 s (mediana 60 s).
 
 ## Tempo, tokens e custo
@@ -83,8 +87,26 @@ uma a uma as 16 rodadas válidas, e todas batem com a pontuação automática.
 - Mediana por diagnóstico válido: US$ 0,055 de lista.
 - Teto: 135 de 216 chamadas e US$ 1,128 de 6.
 - **Smoke anterior (fora do ledger):** 1 chamada, US$ 0,017823 de lista, 901/1008
-  tokens. Ela ficou no ledger arquivado pelo supervisor e **não** entra no ledger
-  novo. **Total de lista do card: US$ 1,146 em 136 chamadas.**
+  tokens. **Total de lista do card: US$ 1,146 em 136 chamadas.** Histórico na seção
+  seguinte.
+
+## O smoke e a troca do critério de parada dura
+
+- **O smoke disparou a parada dura pelo critério antigo** (commit e76c248, cenário
+  113-r2, 1 chamada com o prompt de plano do orchestrator). O critério antigo parava
+  com qualquer `usage.cost.total > 0`. O JSON do pi trouxe `cost.total: 0.017823`, mas
+  também `totalFromProvider: false`, `isUsingOverage: false`, `status: "allowed"` e
+  `overageStatus: "rejected"`. Ou seja, era um preço de lista calculado pelo pi, e o
+  plano não estava usando créditos extras. O replay gravou STOP no ledger e saiu com
+  código 2.
+- **O coordenador trocou o critério depois** (opção 1): agora a parada dura vem de
+  `totalFromProvider`, `isUsingOverage`, `status` ou `overageStatus`, ou da falta dessa
+  evidência. O `cost.total` passou a ser só estimativa para o teto. Testes primeiro em
+  721b8cd, correção em 06db62a (adapter) e ef88ac4 (`list_usd` no ledger).
+- **O ledger e a âncora do smoke foram arquivados juntos pelo supervisor, fora do
+  worktree**, com o stdout e o stderr brutos. O ledger destas 18 rodadas começou vazio.
+- **Os US$ 0,018 do smoke ficaram fora do ledger novo:** não contam no teto de
+  216 chamadas / US$ 6 desta medição. Só entram no total do card acima.
 
 ## Desvios
 
@@ -96,11 +118,19 @@ uma a uma as 16 rodadas válidas, e todas batem com a pontuação automática.
   (`loki_telemetry._parse_line`), mas o webhook continua com `no_llm=True`. O corte:
   - 113: as N primeiras linhas, iguais às que o agente viu (121/1006/57);
   - 109: calculado (o primeiro instante com > 5 ERROR em 60 s, mais 15 s), o que dá
-    34/476/333 linhas;
+    34/476/333 linhas. **Desvio do PLANO (item 2 do replay):** o PLANO dizia
+    "+10 s (intervalo de avaliação)". Usei +15 s, que é a avaliação de 10 s mais o
+    `group_wait` de 5 s do contact point do Grafana;
   - sem RAG (`retriever=None`, como `no_rag` no webhook).
 - **D3. Modelo:** Sonnet 4.6 pela assinatura. O modelo do projeto,
   `claude-sonnet-4-20250514`, não está no catálogo do pi. Tudo passa pelo orchestrator
   (plano → passos → reflexão → síntese), não pelo loop ReAct com tool use da API.
+  - O modelo foi confirmado só pelo campo `model` do pi (`claude-sonnet-4-6` em todas as
+    132 respostas). O `responseModel` veio sempre `null`, então a checagem de
+    `responseModel` (P2-4) **nunca foi exercida** de verdade.
+  - **`max_tokens` não foi aplicado** (desvio já previsto no PLANO, item 1). O pi não
+    tem flag para isso. O valor pedido pelo orchestrator (512 a 2048) foi registrado
+    em cada chamada, mas o modelo respondeu sem esse limite.
 - **D4. A heurística atual já foi ajustada no 109.** O AIOPS-110 criou as famílias fd
   leak, deadlock e retry storm usando esses logs. O 4/6 dela não mede generalização.
   Os inéditos são os do 113.
@@ -122,7 +152,12 @@ uma a uma as 16 rodadas válidas, e todas batem com a pontuação automática.
   (deadlock, lock order, retry storm, backoff, jitter, poison, DLQ, file descriptor
   etc.). Não achou nada nas 18 rodadas. O pi rodou sem tools, sem sessão, sem
   AGENTS.md e num diretório vazio.
-- **D8. Conferência à mão e um caminho redigido.** Os 6 `*-prompts.json` e os 18
+  - **Risco aceito no PLANO (item 8, "Contaminação"):** o provider `claude-code`
+    pode injetar um prompt de sistema próprio, que a auditoria não enxerga (ela só vê
+    o que o replay mandou). Esse texto não está nos arquivos gravados, então não dá
+    para provar que ele não tem nada da causa esperada. O risco foi aceito antes de
+    rodar e continua aberto.
+- **D8. Conferência à mão e um caminho redigido.** Os 18 `*-prompts.json` e os 18
   resultados guardam prompt, resposta e uso de cada chamada. Num resultado
   (109-r3 r2), a mensagem de erro do pi trazia o caminho de instalação dele: troquei
   por `<pi-install>/`.
