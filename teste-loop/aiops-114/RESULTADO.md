@@ -129,7 +129,7 @@ uma a uma as 16 rodadas válidas, e todas batem com a pontuação automática.
     132 respostas). O `responseModel` veio sempre `null`, então a checagem de
     `responseModel` (P2-4) **nunca foi exercida** de verdade.
   - **`max_tokens` não foi aplicado** (desvio já previsto no PLANO, item 1). O pi não
-    tem flag para isso. O valor pedido pelo orchestrator (512 a 2048) foi registrado
+    tem flag para isso. O valor pedido pelo orchestrator (512 ou 1024) foi registrado
     em cada chamada, mas o modelo respondeu sem esse limite.
 - **D4. A heurística atual já foi ajustada no 109.** O AIOPS-110 criou as famílias fd
   leak, deadlock e retry storm usando esses logs. O 4/6 dela não mede generalização.
