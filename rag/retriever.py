@@ -87,7 +87,10 @@ class ObservabilityRetriever:
         )
 
         model_name = str(getattr(self.indexer, "model_name", "unknown"))
-        key = (model_name, hashlib.md5(query.encode()).hexdigest())
+        key = (
+            model_name,
+            hashlib.md5(query.encode(), usedforsecurity=False).hexdigest(),
+        )
         if key not in _query_cache:
             if len(_query_cache) >= _QUERY_CACHE_MAX:
                 _query_cache.pop(next(iter(_query_cache)))  # FIFO: mais antigo
