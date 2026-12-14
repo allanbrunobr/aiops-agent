@@ -113,3 +113,26 @@ def test_embedding_cache_is_bounded(monkeypatch):
         # o lote inteiro (5) foi indexado; o cache ficou no teto (2) após a evicção
         assert ix.index is not None
         assert len(idx._embedding_cache) == 2
+
+
+@pytest.mark.unit
+def test_query_cache_md5_is_not_for_security_and_key_is_unchanged(monkeypatch):
+    """Bandit B324: md5 é só chave de cache; a chave gerada não pode mudar."""
+    import hashlib
+    from types import SimpleNamespace
+
+    calls: list[dict[str, Any]] = []
+
+    def md5(data: bytes = b"", **kwargs: Any):
+        calls.append(kwargs)
+        return hashlib.md5(data, **kwargs)
+
+    monkeypatch.setattr(rt, "hashlib", SimpleNamespace(md5=md5))
+    with patch.dict(rt._query_cache, {}, clear=True):
+        ObservabilityRetriever(_indexer("m", 1.0)).search(
+            "stable query", top_k=1, use_reranking=False
+        )
+        # Mesmo digest de antes; usedforsecurity não altera o resultado.
+        expected = hashlib.md5(b"stable query", usedforsecurity=False).hexdigest()
+        assert list(rt._query_cache) == [("m", expected)]
+    assert calls == [{"usedforsecurity": False}]
