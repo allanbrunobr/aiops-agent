@@ -167,6 +167,18 @@ async def receive_webhook(request: Request) -> WebhookResponse:
         )
 
     headers = dict(request.headers)
+    if not headers.get("authorization") and "x-pagerduty-signature" not in headers:
+        # Sem credencial nenhuma: 401, mesmo sem cabeçalho de origem.
+        bound_log.warning("webhook.rejected", reason="missing_credential")
+        raise WebhookError(
+            ProblemDetail(
+                type="urn:aiops:error:unauthorized",
+                title="Unauthorized",
+                status=401,
+                detail="Missing source credential",
+                correlation_id=correlation_id,
+            )
+        )
     source = identify_source(headers)
     if (
         source is None
